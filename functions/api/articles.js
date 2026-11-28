@@ -269,12 +269,11 @@ export async function onRequest({request, env}) {
           return json({error:"توجد بيانات غير صالحة في دفعة المقالات؛ لم يُحفظ أي مقال."},400);
         }
         const publishImmediately = a.publishImmediately === true;
-        if (publishImmediately && incoming.indexOf(a) !== 0) {
-          return json({error:"يسمح بالنشر الفوري للمقال الأول فقط؛ لم يُحفظ أي مقال."},400);
-        }
+        // Permanent policy: every article in a bulk batch may publish immediately.
+        // Immediate articles must not carry a scheduledAt value.
         const schedule = String(a.scheduledAt || "");
         if (publishImmediately) {
-          if (schedule) return json({error:"المقال الأول المعتمد للنشر الفوري لا يحتاج موعدًا مجدولًا؛ لم يُحفظ أي مقال."},400);
+          if (schedule) return json({error:"المقال الفوري لا يحتاج موعدًا مجدولًا؛ لم يُحفظ أي مقال."},400);
         } else if (!schedule || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:?\d{2})$/.test(schedule) || !Number.isFinite(Date.parse(schedule)) || Date.parse(schedule) <= Date.now()) {
           return json({error:"كل مقال غير فوري في الدفعة يحتاج موعد نشر مستقبليًا صالحًا؛ لم يُحفظ أي مقال."},400);
         }
@@ -317,6 +316,7 @@ export async function onRequest({request, env}) {
         skippedRetired:[],
         ids:activeIncoming.map(a=>a.id),
         immediatePublished:activeIncoming[0]?.publishImmediately === true ? activeIncoming[0].id : null,
+        immediatePublishedIds:activeIncoming.filter(a=>a.publishImmediately === true).map(a=>a.id),
         verified:true
       });
     }
