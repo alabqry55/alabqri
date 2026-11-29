@@ -9,7 +9,7 @@ const path = require("node:path");
 const readline = require("node:readline/promises");
 const { stdin, stdout } = require("node:process");
 
-const ORIGIN = "https://alabqri.pages.dev";
+const ORIGIN = process.env.ALABQRI_PUBLISH_ORIGIN || "https://alabqri.pages.dev";
 const CDP_ENDPOINT = "http://127.0.0.1:9222/json/list";
 const CATEGORIES = new Set([
   "القرآن الكريم وعلومه", "الحديث الشريف وعلومه", "التنمية البشرية",
@@ -47,7 +47,7 @@ function validate(payload) {
     if (ids.has(id) || titles.has(key)) throw new Error("توجد معرّفات أو عناوين مكررة داخل الملف.");
     ids.add(id); titles.add(key);
     if (a.publishImmediately === true) {
-      if (i !== 0 || a.scheduledAt) throw new Error("النشر الفوري مسموح للمقال الأول فقط ومن دون موعد مجدول.");
+      if (a.scheduledAt) throw new Error("المقال الفوري لا يحتاج موعدًا مجدولًا.");
     } else {
       const date = String(a.scheduledAt || "");
       if (!date || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:?\d{2})$/.test(date) ||
@@ -104,7 +104,7 @@ async function main() {
   validate(payload);
 
   console.log("\nمنصة العبقري — الحفظ المحلي");
-  console.log("الموقع الإنتاجي فقط | إنشاء مقالات جديدة | لا حذف ولا استبدال\n");
+  console.log("الوجهة: " + ORIGIN + " | إنشاء مقالات جديدة | لا حذف ولا استبدال\n");
   payload.articles.forEach((a, i) => {
     console.log((i + 1) + ". " + a.title);
     console.log("   " + (a.publishImmediately === true ? "نشر فوري" : "موعد النشر: " + a.scheduledAt));

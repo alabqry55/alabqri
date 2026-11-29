@@ -92,8 +92,8 @@ export async function onRequest({ request, env }) {
         return json({ error: "توجد بيانات غير صالحة في دفعة المقالات؛ لم يُحفظ أي مقال." }, 400);
       }
       const immediate = article.publishImmediately === true;
-      if (immediate && (index !== 0 || article.scheduledAt)) {
-        return json({ error: "يسمح بالنشر الفوري للمقال الأول فقط ومن دون موعد مجدول." }, 400);
+      if (immediate && article.scheduledAt) {
+        return json({ error: "المقال الفوري لا يحتاج موعدًا مجدولًا." }, 400);
       }
       if (!immediate && !validSchedule(article.scheduledAt)) {
         return json({ error: "كل مقال غير فوري يحتاج موعد نشر مستقبليًا صالحًا؛ لم يُحفظ أي مقال." }, 400);
@@ -166,6 +166,7 @@ export async function onRequest({ request, env }) {
       saved: incoming.length,
       ids: incoming.map(article => article.id),
       immediatePublished: incoming[0]?.publishImmediately === true ? incoming[0].id : null,
+      immediatePublishedIds: incoming.filter(article => article.publishImmediately === true).map(article => article.id),
       verified: true
     });
   } catch (error) {

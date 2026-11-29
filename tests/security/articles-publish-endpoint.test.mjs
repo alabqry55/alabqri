@@ -32,6 +32,7 @@ function mockDb() {
   const articles = new Map();
   return {
     statements,
+    articles,
     prepare(sql) {
       const statement = {
         sql: String(sql).trim(),
@@ -126,6 +127,31 @@ test("owner publishing inserts and verifies new articles without DDL or delete s
   assert.ok(db.statements.some(sql => sql.startsWith("INSERT INTO articles(")));
   assert.ok(db.statements.some(sql => sql.startsWith("INSERT INTO article_admin_audit(")));
   assert.ok(db.statements.every(sql => !/^\s*(CREATE|ALTER|DROP|DELETE)\b/i.test(sql)), db.statements.join("\n"));
+});
+
+test("publishing endpoint accepts multiple immediate articles in one batch", async () => {
+  const db = mockDb();
+  const batch = [1, 2, 3].map(index => ({
+    ...article, id: "article-immediate-" + index, title: "مقال فوري اختباري " + index
+  }));
+  const response = await publishRequest({
+    request: new Request(SITE + "/api/articles-publish", {
+      method: "POST",
+      headers: { Origin: SITE, Cookie: await ownerCookie(), "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "saveMany", articles: batch })
+    }),
+    env: { DB: db, ADMIN_SESSION_SECRET: SECRET }
+  });
+  assert.equal(response.status, 200);
+  const result = await response.json();
+  assert.equal(result.ok, true);
+  assert.equal(result.verified, true);
+  assert.equal(result.saved, 3);
+  assert.deepEqual(result.immediatePublishedIds, batch.map(item => item.id));
+  for (const item of batch) assert.equal(db.articles.get(item.id).scheduled_at, null);
+  assert.equal(db.statements.filter(sql => sql.startsWith("INSERT INTO articles(")).length, 3);
+  assert.equal(db.statements.filter(sql => sql.startsWith("INSERT INTO article_admin_audit(")).length, 3);
+  assert.ok(db.statements.every(sql => !/^\\s*(CREATE|ALTER|DROP|DELETE)\\b/i.test(sql)), db.statements.join("\\n"));
 });
 
 test("publishing endpoint accepts only saveMany and cannot expose delete", async () => {
