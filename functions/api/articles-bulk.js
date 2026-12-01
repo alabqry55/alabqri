@@ -247,7 +247,12 @@ export async function onRequest({ request, env }) {
     await env.DB.prepare("SELECT request_id,payload_hash,status,response_json FROM article_publish_operations LIMIT 0").all();
     await env.DB.prepare("SELECT operation_id,article_id,expected_updated_at FROM article_publish_update_targets LIMIT 0").all();
 
-    const body = await request.json().catch(() => null);
+    const rawBody = await request.text();
+    if (new TextEncoder().encode(rawBody).byteLength > MAX_BODY_BYTES) {
+      return json({ error: "حجم دفعة النشر يتجاوز الحد المسموح." }, 413);
+    }
+    let body = null;
+    try { body = JSON.parse(rawBody); } catch (_) {}
     if (!body || typeof body !== "object" || Array.isArray(body)) return json({ error: "Invalid JSON body." }, 400);
     const requestId = String(body.requestId || "");
     if (!/^[A-Za-z0-9_-]{16,120}$/.test(requestId)) return json({ error: "requestId مطلوب ويجب أن يكون فريدًا وصالحًا." }, 400);
