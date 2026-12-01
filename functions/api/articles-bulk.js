@@ -11,6 +11,15 @@ const CATEGORIES = new Set([
 ]);
 const RESERVED_ID = "azkar-balance";
 const RESERVED_TITLE = normalizeTitle("🌿 أثر الأذكار في الاتزان النفسي");
+const ENERGY_TAGS = [
+  "الطاقة_الحيوية", "العلم_والشريعة", "الطب_التكميلي", "العقيدة_والفكر",
+  "الصحة_النفسية", "التداوي_الشرعي", "العلوم_الزائفة", "الفلسفات_الشرقية"
+];
+const isEnergyRelatedArticle = article => {
+  const text = normalizeTitle([article?.title, article?.excerpt, article?.content].filter(Boolean).join(" "));
+  return ["الطاقة الحيوية", "الفلسفات الشرقية", "العلوم الزائفة", "الطاقة الكونية", "الريكي", "الشاكرات", "البرانا"]
+    .some(term => text.includes(normalizeTitle(term)));
+};
 const MAX_ARTICLES = 30;
 const MAX_BODY_BYTES = 850000;
 const ARTICLE_COLUMNS = [
@@ -98,7 +107,10 @@ function validateUrl(value, label, max) {
 
 function createSnapshot(article) {
   validateCore(article, false);
-  const tags = normalizeTags(article.tags);
+  const providedTags = normalizeTags(article.tags);
+  const tags = isEnergyRelatedArticle(article)
+    ? [...new Set([...ENERGY_TAGS, ...providedTags])]
+    : providedTags;
   const seoTitle = String(article.seoTitle ?? article.seo_title ?? article.title).trim().slice(0, 240);
   const seoDescription = String(article.seoDescription ?? article.seo_description ?? article.excerpt).trim().slice(0, 500);
   const seoKeywords = String(article.seoKeywords ?? article.seo_keywords ?? tags.join(", ")).trim().slice(0, 1000);
@@ -136,7 +148,13 @@ function updateSnapshot(current, patch) {
   }
 
   const tags = pick(patch, ["tags"]);
-  if (tags.present) next.tags_json = JSON.stringify(normalizeTags(tags.value));
+  if (tags.present) {
+    const providedTags = normalizeTags(tags.value);
+    const finalTags = isEnergyRelatedArticle(next)
+      ? [...new Set([...ENERGY_TAGS, ...providedTags])]
+      : providedTags;
+    next.tags_json = JSON.stringify(finalTags);
+  }
 
   const seoTitle = pick(patch, ["seoTitle", "seo_title"]);
   if (seoTitle.present) next.seo_title = String(seoTitle.value ?? "").trim().slice(0, 240);
@@ -337,10 +355,15 @@ export async function onRequest({ request, env }) {
       ).bind(requestId, payloadHash, committedRecord)
     ];
 
-    for (const plan of plans.filter(plan => plan.operation === "update")) {
+    const updatePlans = plans.filter(plan => plan.operation === "update");
+    if (updatePlans.length) {
+      const targetValues = updatePlans.flatMap(plan => [requestId, plan.id, plan.expectedUpdatedAt]);
+      const targetPlaceholders = updatePlans.map((_, index) =>
+        "(?" + (index * 3 + 1) + ",?" + (index * 3 + 2) + ",?" + (index * 3 + 3) + ")"
+      ).join(",");
       statements.push(env.DB.prepare(
-        "INSERT INTO article_publish_update_targets(operation_id,article_id,expected_updated_at) VALUES(?1,?2,?3)"
-      ).bind(requestId, plan.id, plan.expectedUpdatedAt));
+        "INSERT INTO article_publish_update_targets(operation_id,article_id,expected_updated_at) VALUES " + targetPlaceholders
+      ).bind(...targetValues));
     }
 
     for (const plan of plans) {
@@ -361,10 +384,10 @@ export async function onRequest({ request, env }) {
         JSON.stringify({ requestId, operation: plan.operation, previousUpdatedAt: plan.current?.updated_at || null }).slice(0,500)));
     }
 
-    for (const plan of plans.filter(plan => plan.operation === "update")) {
+    if (updatePlans.length) {
       statements.push(env.DB.prepare(
-        "DELETE FROM article_publish_update_targets WHERE operation_id=?1 AND article_id=?2"
-      ).bind(requestId, plan.id));
+        "DELETE FROM article_publish_update_targets WHERE operation_id=?1"
+      ).bind(requestId));
     }
 
     try {
