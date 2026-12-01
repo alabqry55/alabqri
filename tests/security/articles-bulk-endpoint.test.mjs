@@ -236,6 +236,18 @@ test("bulk API rejects unauthenticated writes before D1 access", async () => {
   assert.equal(db.statements.length, 0);
 });
 
+test("bulk API reports invalid article fields as 400 and performs no writes", async () => {
+  const db = mockDb();
+  const invalid = { ...newArticle("article-invalid-001", "مقال غير صالح"), publishImmediately: "true" };
+  const response = await send(db, {
+    action: "bulk", requestId: "bulk-test-invalid-0001",
+    articles: [{ operation: "create", article: invalid }]
+  });
+  assert.equal(response.status, 400);
+  assert.equal(db.batchCount, 0);
+  assert.equal(db.articles.size, 0);
+});
+
 test("bulk CREATE supports multiple immediate articles and verifies every field", async () => {
   const db = mockDb();
   const articles = [
