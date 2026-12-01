@@ -277,7 +277,7 @@ export async function onRequest({ request, env }) {
           return json({ error: "تعارض مع معرّف أو عنوان مرجعي محجوز." }, 409);
         }
         if (byId.has(articleId)) return json({ error: "معرّف الإنشاء موجود بالفعل: " + articleId }, 409);
-        plans.push({ operation: "create", id: articleId, expected, current: null });
+        plans.push({ operation: "create", id: articleId, expected, current: null, publishedImmediately: item.article.publishImmediately === true });
       } else {
         const current = byId.get(articleId);
         if (!current) return json({ error: "لا يوجد مقال محفوظ بهذا المعرّف للتحديث: " + articleId }, 404);
@@ -294,7 +294,11 @@ export async function onRequest({ request, env }) {
         if (articleId === RESERVED_ID || normalizeTitle(expected.title) === RESERVED_TITLE) {
           return json({ error: "لا يمكن تعديل المقال المرجعي المحجوز من هذه القناة." }, 409);
         }
-        plans.push({ operation: "update", id: articleId, expected, current, expectedUpdatedAt: current.updated_at });
+        plans.push({
+          operation: "update", id: articleId, expected, current, expectedUpdatedAt: current.updated_at,
+          publishedImmediately: item.patch.publishImmediately === true ||
+            (own(item.patch, "scheduledAt") && (item.patch.scheduledAt == null || item.patch.scheduledAt === ""))
+        });
       }
     }
 
@@ -320,7 +324,7 @@ export async function onRequest({ request, env }) {
       created: plans.filter(plan => plan.operation === "create").map(plan => plan.id),
       updated: plans.filter(plan => plan.operation === "update").map(plan => plan.id),
       ids: plans.map(plan => plan.id),
-      immediatePublishedIds: plans.filter(plan => plan.expected.scheduled_at === null).map(plan => plan.id),
+      immediatePublishedIds: plans.filter(plan => plan.publishedImmediately).map(plan => plan.id),
       verified: true
     };
     const expectedRows = plans.map(plan => plan.expected);
@@ -352,7 +356,7 @@ export async function onRequest({ request, env }) {
       statements.push(env.DB.prepare(
         "INSERT INTO article_admin_audit(actor,action,article_id,details) VALUES(?1,?2,?3,?4)"
       ).bind(owner.login,plan.operation === "create" ? (row.scheduled_at ? "bulk_create_schedule" : "bulk_create_publish") :
-        (row.scheduled_at ? "bulk_update_schedule" : "bulk_update_publish"),row.id,
+        (plan.publishedImmediately ? "bulk_update_publish" : (own(body.articles.find(item => item.operation === "update" && String(item.id) === plan.id)?.patch || {}, "scheduledAt") ? "bulk_update_schedule" : "bulk_update")),row.id,
         JSON.stringify({ requestId, operation: plan.operation, previousUpdatedAt: plan.current?.updated_at || null }).slice(0,500)));
     }
 
