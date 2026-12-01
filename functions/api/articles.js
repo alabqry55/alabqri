@@ -111,8 +111,7 @@ export async function onRequest({request, env}) {
     return json({error:"D1 binding DB is not configured."},500);
   }
   try {
-    // GET requests are strictly read-only: no DDL, migrations, audit writes, or row deletion.
-    // Prepare the schema only when an authenticated owner submits a write.
+    // GET requests are strictly read-only. POST performs only a read-only schema preflight before saving.
     if (request.method === "POST") {
       // Read-only schema preflight: regular admin saves must not run DDL or bulk row updates.
       await env.DB.prepare("SELECT id,title,category,date,excerpt,content,scheduled_at,tags_json,seo_title,seo_description,seo_keywords,canonical_url,og_image FROM articles LIMIT 0").all();
