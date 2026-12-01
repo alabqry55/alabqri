@@ -107,6 +107,9 @@ function validateUrl(value, label, max) {
 
 function createSnapshot(article) {
   validateCore(article, false);
+  if (own(article, "publishImmediately") && typeof article.publishImmediately !== "boolean") {
+    throw new Error("publishImmediately يجب أن تكون قيمة منطقية.");
+  }
   const providedTags = normalizeTags(article.tags);
   const tags = isEnergyRelatedArticle(article)
     ? [...new Set([...ENERGY_TAGS, ...providedTags])]
@@ -142,6 +145,9 @@ function createSnapshot(article) {
 
 function updateSnapshot(current, patch) {
   validateCore(patch, true);
+  if (own(patch, "publishImmediately") && typeof patch.publishImmediately !== "boolean") {
+    throw new Error("publishImmediately في التحديث يجب أن تكون قيمة منطقية.");
+  }
   const next = { ...current };
   for (const key of ["title", "category", "date", "excerpt", "content"]) {
     if (own(patch, key)) next[key] = key === "title" ? patch[key].trim() : patch[key];
@@ -294,7 +300,9 @@ export async function onRequest({ request, env }) {
       ids.add(articleId);
 
       if (item.operation === "create") {
-        const expected = createSnapshot(item.article);
+        let expected;
+        try { expected = createSnapshot(item.article); }
+        catch (error) { return json({ error: error.message || "بيانات الإنشاء غير صالحة." }, 400); }
         if (expected.id !== articleId || articleId === RESERVED_ID ||
             normalizeTitle(expected.title) === RESERVED_TITLE) {
           return json({ error: "تعارض مع معرّف أو عنوان مرجعي محجوز." }, 409);
@@ -313,7 +321,9 @@ export async function onRequest({ request, env }) {
             currentUpdatedAt: current.updated_at
           }, 409);
         }
-        const expected = updateSnapshot(current, item.patch);
+        let expected;
+        try { expected = updateSnapshot(current, item.patch); }
+        catch (error) { return json({ error: error.message || "بيانات التحديث غير صالحة." }, 400); }
         if (articleId === RESERVED_ID || normalizeTitle(expected.title) === RESERVED_TITLE) {
           return json({ error: "لا يمكن تعديل المقال المرجعي المحجوز من هذه القناة." }, 409);
         }
