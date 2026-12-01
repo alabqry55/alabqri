@@ -93,43 +93,6 @@ const sameArticle = (article, canonical) =>
   (canonical.id === canonicalAzkarArticle.id &&
     normalizeTitle(article?.title).includes("اثر الاذكار في الاتزان النفسي"));
 
-async function ensureTable(db) {
-  await db.prepare(`CREATE TABLE IF NOT EXISTS articles (
-    id TEXT PRIMARY KEY, title TEXT NOT NULL, category TEXT NOT NULL,
-    date TEXT NOT NULL, excerpt TEXT NOT NULL DEFAULT '', content TEXT NOT NULL,
-    scheduled_at TEXT,
-    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-  )`).run();
-}
-async function ensureAuditTable(db) {
-  await db.prepare(`CREATE TABLE IF NOT EXISTS article_admin_audit (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    actor TEXT NOT NULL,
-    action TEXT NOT NULL,
-    article_id TEXT,
-    details TEXT NOT NULL DEFAULT '',
-    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-  )`).run();
-  await db.prepare("CREATE INDEX IF NOT EXISTS idx_article_admin_audit_created ON article_admin_audit(created_at DESC)").run();
-}
-async function ensureScheduleColumn(db) {
-  try {
-    await db.prepare("ALTER TABLE articles ADD COLUMN scheduled_at TEXT").run();
-  } catch (error) {
-    if (!/duplicate column name/i.test(String(error?.message || error))) throw error;
-  }
-}
-async function ensureArticleMetadataColumns(db) {
-  const columns = [["tags_json","TEXT NOT NULL DEFAULT '[]'"],["seo_title","TEXT"],["seo_description","TEXT"],["seo_keywords","TEXT"],["canonical_url","TEXT"],["og_image","TEXT"]];
-  for (const [name,definition] of columns) {
-    try { await db.prepare("ALTER TABLE articles ADD COLUMN " + name + " " + definition).run(); }
-    catch (error) { if (!/duplicate column name/i.test(String(error?.message || error))) throw error; }
-  }
-  const tagsJson = JSON.stringify(ENERGY_TAGS.map(tag => tag.slice(1)));
-  await db.prepare("UPDATE articles SET tags_json=CASE WHEN tags_json IS NULL OR tags_json='[]' OR tags_json='' THEN ?1 ELSE tags_json END,seo_title=COALESCE(NULLIF(seo_title,''),title),seo_description=COALESCE(NULLIF(seo_description,''),excerpt),seo_keywords=COALESCE(NULLIF(seo_keywords,''),?2) WHERE (title LIKE '%الطاقة الحيوية%' OR excerpt LIKE '%الطاقة الحيوية%' OR content LIKE '%الطاقة الحيوية%' OR title LIKE '%الفلسفات الشرقية%' OR content LIKE '%الفلسفات الشرقية%' OR title LIKE '%العلوم الزائفة%' OR content LIKE '%العلوم الزائفة%' OR title LIKE '%الريكي%' OR content LIKE '%الريكي%' OR title LIKE '%الشاكرات%' OR content LIKE '%الشاكرات%' OR title LIKE '%البرانا%' OR content LIKE '%البرانا%' OR title LIKE '%الطاقة الكونية%' OR content LIKE '%الطاقة الكونية%')").bind(tagsJson,ENERGY_TAGS.join(", ")).run();
-}
-
 export async function onRequest({request, env}) {
   const ownerSession = await readOwnerSession(request, env);
   const isAdmin = Boolean(ownerSession);
