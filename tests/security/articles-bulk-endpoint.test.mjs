@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { webcrypto } from "node:crypto";
 import { onRequest as bulkRequest } from "../../functions/api/articles-bulk.js";
 import { onRequest as inventoryRequest } from "../../functions/api/articles-inventory.js";
+import { onRequest as createRequest } from "../../functions/api/articles-create.js";
+import { onRequest as updateRequest } from "../../functions/api/articles-update.js";
 
 globalThis.crypto ||= webcrypto;
 
@@ -188,6 +190,38 @@ function newArticle(id, title) {
     publishImmediately: true, tags: ["وسم_جديد"]
   };
 }
+
+test("dedicated CREATE route rejects UPDATE operations", async () => {
+  const db = mockDb();
+  const response = await createRequest({
+    request: new Request(SITE + "/api/articles-create", {
+      method: "POST", headers: await headers(),
+      body: JSON.stringify({
+        action: "bulk", requestId: "bulk-route-create-0001",
+        articles: [{ operation: "update", id: "article-missing", expectedTitle: "x", expectedUpdatedAt: "y", patch: { content: "z" } }]
+      })
+    }),
+    env: { DB: db, ADMIN_SESSION_SECRET: SECRET }
+  });
+  assert.equal(response.status, 400);
+  assert.equal(db.batchCount, 0);
+});
+
+test("dedicated UPDATE route rejects CREATE operations", async () => {
+  const db = mockDb();
+  const response = await updateRequest({
+    request: new Request(SITE + "/api/articles-update", {
+      method: "POST", headers: await headers(),
+      body: JSON.stringify({
+        action: "bulk", requestId: "bulk-route-update-001",
+        articles: [{ operation: "create", article: newArticle("article-route-001", "مقال إنشاء") }]
+      })
+    }),
+    env: { DB: db, ADMIN_SESSION_SECRET: SECRET }
+  });
+  assert.equal(response.status, 400);
+  assert.equal(db.batchCount, 0);
+});
 
 test("bulk API rejects unauthenticated writes before D1 access", async () => {
   const db = mockDb();
