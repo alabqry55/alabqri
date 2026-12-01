@@ -218,7 +218,10 @@ async function main() {
     if (answer.trim() !== expected) throw new Error("أُلغيت العملية؛ لم يُرسل طلب الكتابة.");
 
     const requestBody = { action: "bulk", requestId, articles: payload.articles };
-    let result = await evaluate(encodedExpression(requestBody, "/api/articles-bulk"));
+    const allCreate = payload.articles.every(item => item.operation === "create");
+    const allUpdate = payload.articles.every(item => item.operation === "update");
+    const writeEndpoint = allCreate ? "/api/articles-create" : (allUpdate ? "/api/articles-update" : "/api/articles-bulk");
+    let result = await evaluate(encodedExpression(requestBody, writeEndpoint));
     if (result?.status !== 200 || result.data?.ok !== true || result.data?.verified !== true) {
       // One read-only recovery check only. Never resubmit an ambiguous write.
       const recovered = await evaluate(encodedExpression({ action: "status", requestId, payloadHash }, "/api/articles-bulk"));
