@@ -297,7 +297,8 @@ export async function onRequest({ request, env }) {
         plans.push({
           operation: "update", id: articleId, expected, current, expectedUpdatedAt: current.updated_at,
           publishedImmediately: item.patch.publishImmediately === true ||
-            (own(item.patch, "scheduledAt") && (item.patch.scheduledAt == null || item.patch.scheduledAt === ""))
+            (own(item.patch, "scheduledAt") && (item.patch.scheduledAt == null || item.patch.scheduledAt === "")),
+          scheduleChanged: own(item.patch, "scheduledAt") || own(item.patch, "publishImmediately")
         });
       }
     }
@@ -356,7 +357,7 @@ export async function onRequest({ request, env }) {
       statements.push(env.DB.prepare(
         "INSERT INTO article_admin_audit(actor,action,article_id,details) VALUES(?1,?2,?3,?4)"
       ).bind(owner.login,plan.operation === "create" ? (row.scheduled_at ? "bulk_create_schedule" : "bulk_create_publish") :
-        (plan.publishedImmediately ? "bulk_update_publish" : (own(body.articles.find(item => item.operation === "update" && String(item.id) === plan.id)?.patch || {}, "scheduledAt") ? "bulk_update_schedule" : "bulk_update")),row.id,
+        (plan.publishedImmediately ? "bulk_update_publish" : (plan.scheduleChanged ? "bulk_update_schedule" : "bulk_update")),row.id,
         JSON.stringify({ requestId, operation: plan.operation, previousUpdatedAt: plan.current?.updated_at || null }).slice(0,500)));
     }
 
