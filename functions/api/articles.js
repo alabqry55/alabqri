@@ -151,10 +151,9 @@ export async function onRequest({request, env}) {
     // GET requests are strictly read-only: no DDL, migrations, audit writes, or row deletion.
     // Prepare the schema only when an authenticated owner submits a write.
     if (request.method === "POST") {
-      await ensureTable(env.DB);
-      await ensureAuditTable(env.DB);
-      await ensureScheduleColumn(env.DB);
-      await ensureArticleMetadataColumns(env.DB);
+      // Read-only schema preflight: regular admin saves must not run DDL or bulk row updates.
+      await env.DB.prepare("SELECT id,title,category,date,excerpt,content,scheduled_at,tags_json,seo_title,seo_description,seo_keywords,canonical_url,og_image FROM articles LIMIT 0").all();
+      await env.DB.prepare("SELECT actor,action,article_id,details FROM article_admin_audit LIMIT 0").all();
     }
     if (request.method === "GET") {
       let allResults = [];
@@ -226,7 +225,22 @@ export async function onRequest({request, env}) {
       const a = body.article;
       if (!a || !validId(String(a.id||"")) || typeof a.title !== "string" || !a.title.trim() || a.title.length>240 || typeof a.content !== "string" || !a.content.trim() || a.content.length>200000 || !CATEGORIES.has(a.category) || typeof a.excerpt !== "string" || a.excerpt.length>2000 || typeof a.date !== "string" || a.date.length>80) return json({error:"Invalid article fields."},400);
       let metadata;
-      try { metadata = metadataForSave(a); } catch (error) { return json({error:error.message},400); }
+      try {
+        metadata = metadataForSave(a);
+        const existingMetadata = await env.DB.prepare(
+          "SELECT tags_json,seo_title,seo_description,seo_keywords,canonical_url,og_image FROM articles WHERE id=?1"
+        ).bind(String(a.id)).first();
+        if (existingMetadata) {
+          if (!Object.prototype.hasOwnProperty.call(a, "tags") && existingMetadata.tags_json) {
+            try { metadata.tags = JSON.parse(existingMetadata.tags_json); } catch (_) {}
+          }
+          if (!Object.prototype.hasOwnProperty.call(a, "seoTitle") && !Object.prototype.hasOwnProperty.call(a, "seo_title") && existingMetadata.seo_title != null) metadata.seoTitle = existingMetadata.seo_title;
+          if (!Object.prototype.hasOwnProperty.call(a, "seoDescription") && !Object.prototype.hasOwnProperty.call(a, "seo_description") && existingMetadata.seo_description != null) metadata.seoDescription = existingMetadata.seo_description;
+          if (!Object.prototype.hasOwnProperty.call(a, "seoKeywords") && !Object.prototype.hasOwnProperty.call(a, "seo_keywords") && existingMetadata.seo_keywords != null) metadata.seoKeywords = existingMetadata.seo_keywords;
+          if (!Object.prototype.hasOwnProperty.call(a, "canonicalUrl") && !Object.prototype.hasOwnProperty.call(a, "canonical_url") && existingMetadata.canonical_url != null) metadata.canonicalUrl = existingMetadata.canonical_url;
+          if (!Object.prototype.hasOwnProperty.call(a, "ogImage") && !Object.prototype.hasOwnProperty.call(a, "og_image") && existingMetadata.og_image != null) metadata.ogImage = existingMetadata.og_image;
+        }
+      } catch (error) { return json({error:error.message},400); }
       const scheduledAt = a.scheduledAt == null || a.scheduledAt === "" ? null : String(a.scheduledAt);
       if (scheduledAt !== null && (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:?\d{2})$/.test(scheduledAt) || Number.isNaN(Date.parse(scheduledAt)))) {
         return json({error:"Invalid scheduled publication date."},400);
