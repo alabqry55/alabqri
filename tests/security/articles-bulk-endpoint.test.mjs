@@ -61,7 +61,7 @@ function mockDb(seed = []) {
       bind(...values) { this.values = values; return this; },
       async all() {
         statements.push(this.sql);
-        if (/^SELECT id,title,category,date,excerpt,content,scheduled_at,tags_json,seo_title,seo_description,seo_keywords,canonical_url,og_image,created_at,updated_at FROM articles$/i.test(this.sql)) {
+        if (/^SELECT id,title,category,date,excerpt,content,scheduled_at,tags_json,seo_title,seo_description,seo_keywords,canonical_url,og_image,created_at,updated_at FROM articles(?: ORDER BY created_at ASC,id ASC)?$/i.test(this.sql)) {
           return { results: [...articles.values()].map(row => structuredClone(row)) };
         }
         return { results: [] };
@@ -107,10 +107,12 @@ function mockDb(seed = []) {
       return;
     }
     if (sql.startsWith("INSERT INTO article_publish_update_targets(")) {
-      const [operationId, articleId, expectedUpdatedAt] = v;
-      const row = articles.get(String(articleId));
-      if (!row || row.updated_at !== expectedUpdatedAt) throw new Error("ALABQRI_UPDATE_CONFLICT");
-      targets.set(operationId + ":" + articleId, { operation_id: operationId, article_id: articleId });
+      for (let index = 0; index < v.length; index += 3) {
+        const [operationId, articleId, expectedUpdatedAt] = v.slice(index, index + 3);
+        const row = articles.get(String(articleId));
+        if (!row || row.updated_at !== expectedUpdatedAt) throw new Error("ALABQRI_UPDATE_CONFLICT");
+        targets.set(operationId + ":" + articleId, { operation_id: operationId, article_id: articleId });
+      }
       return;
     }
     if (sql.startsWith("INSERT INTO articles(")) {
@@ -131,7 +133,7 @@ function mockDb(seed = []) {
       return;
     }
     if (sql.startsWith("DELETE FROM article_publish_update_targets")) {
-      targets.delete(String(v[0]) + ":" + String(v[1]));
+      for (const key of [...targets.keys()]) if (key.startsWith(String(v[0]) + ":")) targets.delete(key);
     }
   }
 
