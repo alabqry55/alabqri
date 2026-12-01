@@ -235,6 +235,7 @@ test("bulk UPDATE preserves every omitted metadata field", async () => {
   const saved = db.articles.get(original.id);
   assert.equal(response.status, 200);
   assert.deepEqual(result.updated, [original.id]);
+  assert.deepEqual(result.immediatePublishedIds, []);
   assert.equal(saved.content, "محتوى محدث فقط");
   assert.equal(saved.seo_title, original.seo_title);
   assert.equal(saved.seo_description, original.seo_description);
@@ -245,6 +246,18 @@ test("bulk UPDATE preserves every omitted metadata field", async () => {
   assert.equal(saved.category, original.category);
   assert.equal(saved.date, original.date);
   assert.equal(saved.excerpt, original.excerpt);
+});
+
+test("bulk CREATE rejects an existing ID without changing the stored article", async () => {
+  const original = makeRow();
+  const db = mockDb([original]);
+  const response = await send(db, {
+    action: "bulk", requestId: "bulk-test-existing-id-001",
+    articles: [{ operation: "create", article: newArticle(original.id, "عنوان إنشاء مكرر") }]
+  });
+  assert.equal(response.status, 409);
+  assert.equal(db.batchCount, 0);
+  assert.equal(db.articles.get(original.id).title, original.title);
 });
 
 test("bulk UPDATE rejects stale expectedUpdatedAt without writing", async () => {
