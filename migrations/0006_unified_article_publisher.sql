@@ -1,5 +1,19 @@
--- ALABQRI unified publisher: idempotency ledger and optimistic-update guard.
+-- ALABQRI unified publisher: audit table, idempotency ledger and optimistic-update guard.
 -- Apply only to an explicitly selected Preview database first. Never run automatically from an API request.
+-- The articles table must already contain scheduled_at, tags_json, seo_title, seo_description,
+-- seo_keywords, canonical_url and og_image. Check PRAGMA table_info(articles) before applying.
+
+CREATE TABLE IF NOT EXISTS article_admin_audit (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  actor TEXT NOT NULL,
+  action TEXT NOT NULL,
+  article_id TEXT,
+  details TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_article_admin_audit_created
+  ON article_admin_audit(created_at DESC);
 
 CREATE TABLE IF NOT EXISTS article_publish_operations (
   request_id TEXT PRIMARY KEY,
