@@ -31,13 +31,21 @@
 
 ## 1. تجهيز مخطط Preview فقط
 
-يجب تطبيق migration **0006_unified_article_publisher.sql** على قاعدة بيانات Preview قبل نشر نسخة Preview التي تستخدم القنوات الجديدة.
+قبل تطبيق migration، افحص مخطط جدول المقالات في قاعدة Preview قراءةً فقط:
 
-من Git Bash، وبعد التأكد يدويًا أن اسم قاعدة البيانات هو قاعدة Preview وليس Production:
+~~~bash
+npx wrangler d1 execute alabqri-db-preview-test --remote --command="PRAGMA table_info(articles);"
+~~~
+
+يجب أن تظهر الأعمدة: **scheduled_at, tags_json, seo_title, seo_description, seo_keywords, canonical_url, og_image**. إذا غاب أي عمود، توقف ولا تطبق migration 0006؛ نجهز ترقية مخصصة بعد مراجعة نتيجة PRAGMA حتى لا نصطدم بعمود موجود أو نكرر ALTER.
+
+بعد التأكد من وجود الأعمدة، طبّق migration **0006_unified_article_publisher.sql** على قاعدة Preview فقط:
 
 ~~~bash
 npx wrangler d1 execute alabqri-db-preview-test --remote --file=migrations/0006_unified_article_publisher.sql
 ~~~
+
+ثم تحقق من وجود الجداول **article_admin_audit**, **article_publish_operations**, **article_publish_update_targets** والمشغّل **trg_article_publish_update_target_guard**. لا تستخدم اسم قاعدة الإنتاج في هذه الأوامر.
 
 لا تستخدم اسم قاعدة الإنتاج في هذا الأمر. لا تُطبق migration على Production ضمن هذه الخطوة.
 
