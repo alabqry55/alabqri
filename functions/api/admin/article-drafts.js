@@ -110,6 +110,19 @@ export async function onRequest({ request, env }) {
     if (body.action === "save") {
       const article = normalizeDraft(body.draft);
       if (!article || article.id !== id) return json({ error: "بيانات المسودة غير صالحة أو تجاوزت الحدود المسموحة." }, 400);
+      const allowedChangedFields = new Set([
+        "title", "category", "date", "excerpt", "content", "tags",
+        "seoTitle", "seoDescription", "seoKeywords", "canonicalUrl", "ogImage", "scheduledAt"
+      ]);
+      const hasChangedFields = Object.prototype.hasOwnProperty.call(body.draft, "changedFields");
+      if (hasChangedFields && (
+        !Array.isArray(body.draft.changedFields) ||
+        body.draft.changedFields.length > allowedChangedFields.size ||
+        body.draft.changedFields.some(field => typeof field !== "string" || !allowedChangedFields.has(field)) ||
+        new Set(body.draft.changedFields).size !== body.draft.changedFields.length
+      )) {
+        return json({ error: "قائمة الحقول المتغيرة في المسودة غير صالحة." }, 400);
+      }
       const existing = await drafts.get(key, "json");
       const now = new Date().toISOString();
       const record = {
@@ -117,7 +130,8 @@ export async function onRequest({ request, env }) {
         article,
         owner: OWNER_LOGIN,
         createdAt: existing?.createdAt || now,
-        updatedAt: now
+        updatedAt: now,
+        ...(hasChangedFields ? { changedFields: body.draft.changedFields.slice() } : {})
       };
       await drafts.put(key, JSON.stringify(record), {
         metadata: { owner: OWNER_LOGIN, updatedAt: now }
@@ -125,6 +139,8 @@ export async function onRequest({ request, env }) {
       const verified = await drafts.get(key, "json");
       if (!verified || verified.id !== id || verified.owner !== OWNER_LOGIN ||
           verified.article?.title !== article.title || verified.article?.content !== article.content ||
+          (hasChangedFields && JSON.stringify(verified.changedFields) !== JSON.stringify(body.draft.changedFields)) ||
+          (!hasChangedFields && Object.prototype.hasOwnProperty.call(verified, "changedFields")) ||
           verified.updatedAt !== now) {
         return json({ error: "تعذر التحقق من حفظ المسودة في مخزن KV." }, 503);
       }

@@ -174,14 +174,21 @@ function updateSnapshot(current, patch) {
   if (ogImage.present) next.og_image = validateUrl(ogImage.value, "رابط صورة المشاركة", 1000);
 
   if (patch.publishImmediately === true) {
-    if (own(patch, "scheduledAt") && patch.scheduledAt) throw new Error("التحديث الفوري لا يقبل موعدًا مجدولًا.");
+    if (own(patch, "scheduledAt") && patch.scheduledAt != null && patch.scheduledAt !== "") {
+      throw new Error("التحديث الفوري لا يقبل موعدًا مجدولًا.");
+    }
     next.scheduled_at = null;
-  } else if (own(patch, "scheduledAt")) {
-    if (patch.scheduledAt == null || patch.scheduledAt === "") next.scheduled_at = null;
-    else if (validSchedule(patch.scheduledAt)) next.scheduled_at = String(patch.scheduledAt);
-    else throw new Error("موعد النشر المحدد غير صالح أو ليس مستقبليًا.");
   } else if (patch.publishImmediately === false) {
-    throw new Error("حدد scheduledAt صالحًا عند إلغاء النشر الفوري.");
+    if (!own(patch, "scheduledAt") || !validSchedule(patch.scheduledAt)) {
+      throw new Error("حدد موعدًا مستقبليًا صالحًا عند اختيار النشر المجدول.");
+    }
+    next.scheduled_at = String(patch.scheduledAt);
+  } else if (own(patch, "scheduledAt")) {
+    if (patch.scheduledAt == null || patch.scheduledAt === "") {
+      throw new Error("لا يجوز إلغاء الجدولة دون اختيار النشر الفوري صراحةً.");
+    }
+    if (validSchedule(patch.scheduledAt)) next.scheduled_at = String(patch.scheduledAt);
+    else throw new Error("موعد النشر المحدد غير صالح أو ليس مستقبليًا.");
   }
 
   return next;
@@ -203,11 +210,22 @@ async function readOperation(db, requestId) {
 }
 
 async function verifyExpectedRows(db, expectedRows) {
+  if (
+    !Array.isArray(expectedRows) ||
+    expectedRows.length < 1 ||
+    expectedRows.length > MAX_ARTICLES
+  ) {
+    return false;
+  }
+
   const actualRows = await Promise.all(expectedRows.map(row =>
     db.prepare("SELECT id,title,category,date,excerpt,content,scheduled_at,tags_json,seo_title,seo_description,seo_keywords,canonical_url,og_image FROM articles WHERE id=?1")
       .bind(row.id).first()
   ));
-  return actualRows.every((row, index) => sameSnapshot(row, expectedRows[index]));
+
+  return actualRows.every((row, index) =>
+    sameSnapshot(row, expectedRows[index])
+  );
 }
 
 async function recoverOperation(db, operation, payloadHash) {
@@ -245,6 +263,7 @@ export async function onRequest({ request, env }) {
   if (!env.DB) return json({ error: "D1 binding DB is not configured." }, 503);
   const length = Number(request.headers.get("Content-Length") || 0);
   if (length > MAX_BODY_BYTES) return json({ error: "حجم دفعة النشر يتجاوز الحد المسموح." }, 413);
+  let operationRequestId = null;
 
   try {
     // Schema preflight is read-only. This endpoint never creates or alters database objects.
@@ -261,6 +280,7 @@ export async function onRequest({ request, env }) {
     try { body = JSON.parse(rawBody); } catch (_) {}
     if (!body || typeof body !== "object" || Array.isArray(body)) return json({ error: "Invalid JSON body." }, 400);
     const requestId = String(body.requestId || "");
+    operationRequestId = requestId;
     if (!/^[A-Za-z0-9_-]{16,120}$/.test(requestId)) return json({ error: "requestId مطلوب ويجب أن يكون فريدًا وصالحًا." }, 400);
 
     if (body.action === "status") {
@@ -329,8 +349,7 @@ export async function onRequest({ request, env }) {
         }
         plans.push({
           operation: "update", id: articleId, expected, current, expectedUpdatedAt: current.updated_at,
-          publishedImmediately: item.patch.publishImmediately === true ||
-            (own(item.patch, "scheduledAt") && (item.patch.scheduledAt == null || item.patch.scheduledAt === "")),
+          publishedImmediately: item.patch.publishImmediately === true,
           scheduleChanged: own(item.patch, "scheduledAt") || own(item.patch, "publishImmediately")
         });
       }
@@ -429,7 +448,7 @@ export async function onRequest({ request, env }) {
 
     return json(publicResult);
   } catch (error) {
-    const requestId = crypto.randomUUID();
+    const requestId = operationRequestId || crypto.randomUUID();
     console.error("[articles-bulk] request failed", requestId, error);
     const message = String(error?.message || error);
     if (message.includes("ALABQRI_UPDATE_CONFLICT")) {

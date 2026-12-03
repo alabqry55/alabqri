@@ -999,6 +999,7 @@
         root.insertBefore(editForm, tools);
 
         let creatingArticle = false;
+        let editingSnapshot = null;
         function toLocalDateTime(value) {
           if (!value) return "";
           const d = new Date(value);
@@ -1006,8 +1007,32 @@
           const local = new Date(d.getTime() - d.getTimezoneOffset() * 60000);
           return local.toISOString().slice(0,16);
         }
-        function startEditing(article) {
+        function startEditing(article, currentArticle = article) {
           creatingArticle = false;
+          editingSnapshot = {
+            id: String(currentArticle?.id || ""),
+            title: typeof currentArticle?.title === "string" ? currentArticle.title : null,
+            updated_at: typeof currentArticle?.updated_at === "string" ? currentArticle.updated_at : null,
+            category: currentArticle?.category ?? "",
+            date: currentArticle?.date ?? "",
+            excerpt: currentArticle?.excerpt ?? "",
+            content: currentArticle?.content ?? "",
+            tags: Array.isArray(currentArticle?.tags) ? [...currentArticle.tags] : null,
+            seo_title: currentArticle?.seo_title ?? "",
+            seo_description: currentArticle?.seo_description ?? "",
+            seo_keywords: currentArticle?.seo_keywords ?? "",
+            canonical_url: currentArticle?.canonical_url ?? "",
+            og_image: currentArticle?.og_image ?? "",
+            scheduled_at: currentArticle?.scheduled_at ?? null,
+            display: {
+              seoTitle: currentArticle?.seo_title || currentArticle?.title || "",
+              seoDescription: currentArticle?.seo_description || currentArticle?.excerpt || "",
+              seoKeywords: currentArticle?.seo_keywords || "",
+              canonicalUrl: currentArticle?.canonical_url || permalinkForArticle(currentArticle),
+              ogImage: currentArticle?.og_image || "",
+              tags: Array.isArray(currentArticle?.tags) ? currentArticle.tags.join(", ") : ""
+            }
+          };
           editForm.elements.id.value = article.id;
           editForm.elements.title.value = article.title || "";
           editCategory.value = article.category || "موضوعات معرفية";
@@ -1016,10 +1041,10 @@
           editForm.elements.excerpt.value = article.excerpt || "";
           editForm.elements.content.value = article.content || "";
           editForm.elements.tags.value = Array.isArray(article.tags) ? article.tags.join(", ") : "";
-          editForm.elements.seoTitle.value = article.seo_title || article.title || "";
-          editForm.elements.seoDescription.value = article.seo_description || article.excerpt || "";
+          editForm.elements.seoTitle.value = article.seo_title ?? article.title ?? "";
+          editForm.elements.seoDescription.value = article.seo_description ?? article.excerpt ?? "";
           editForm.elements.seoKeywords.value = article.seo_keywords || "";
-          editForm.elements.canonicalUrl.value = article.canonical_url || permalinkForArticle(article);
+          editForm.elements.canonicalUrl.value = article.canonical_url ?? permalinkForArticle(article);
           editForm.elements.ogImage.value = article.og_image || "";
           editForm.elements.title.required = true;
           editForm.elements.date.required = true;
@@ -1031,6 +1056,7 @@
         }
         function startCreating() {
           creatingArticle = true;
+          editingSnapshot = null;
           editForm.reset();
           editForm.elements.id.value = "article-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2,8);
           editCategory.value = "موضوعات معرفية";
@@ -1059,19 +1085,26 @@
             editForm.hidden = true; adminButton.textContent = "وضع الإدارة مفعّل";
           } catch (error) { setAdminStatus(error.message || "تعذر تفعيل الإدارة."); }
         });
-        cancelButton.addEventListener("click", () => { editForm.hidden = true; });
+        cancelButton.addEventListener("click", () => {
+          editingSnapshot = null;
+          editForm.hidden = true;
+        });
         editForm.addEventListener("submit", async event => {
           event.preventDefault();
-          if (!adminAuthenticated) { editorStatus.textContent = "سجّل الدخول بحساب GitHub المالك أولًا."; return; }
-          if (editForm.elements.scheduledAt.value && (Number.isNaN(new Date(editForm.elements.scheduledAt.value).getTime()) || new Date(editForm.elements.scheduledAt.value).getTime() <= Date.now())) {
+          if (!adminAuthenticated) {
+            editorStatus.textContent = "سجّل الدخول بحساب GitHub المالك أولًا.";
+            return;
+          }
+
+          const scheduleInput = editForm.elements.scheduledAt.value;
+          const scheduleTime = scheduleInput ? new Date(scheduleInput).getTime() : null;
+          if (scheduleInput && (!Number.isFinite(scheduleTime) || scheduleTime <= Date.now())) {
             editorStatus.textContent = "موعد النشر المحدد غير صالح أو ليس في المستقبل. اتركه فارغًا للنشر الفوري أو اختر موعدًا لاحقًا.";
             return;
           }
-          saveButton.disabled = true;
-          saveButton.textContent = "جارٍ الحفظ...";
-          editorStatus.textContent = "جارٍ إرسال التعديلات إلى قاعدة البيانات...";
+
           const article = {
-            id: editForm.elements.id.value,
+            id: editForm.elements.id.value.trim(),
             title: editForm.elements.title.value.trim(),
             category: editCategory.value,
             date: editForm.elements.date.value.trim(),
@@ -1083,68 +1116,232 @@
             seoKeywords: editForm.elements.seoKeywords.value.trim(),
             canonicalUrl: editForm.elements.canonicalUrl.value.trim(),
             ogImage: editForm.elements.ogImage.value.trim(),
-            scheduledAt: editForm.elements.scheduledAt.value ? new Date(editForm.elements.scheduledAt.value).toISOString() : null
+            scheduledAt: scheduleInput ? new Date(scheduleInput).toISOString() : null
           };
-          let saveResponseStatus = 0;
+
+          let operations;
+          if (creatingArticle) {
+            const createArticle = { ...article };
+            if (article.scheduledAt) {
+              delete createArticle.publishImmediately;
+            } else {
+              createArticle.publishImmediately = true;
+            }
+            operations = [{ operation: "create", article: createArticle }];
+          } else {
+            const snapshot = editingSnapshot;
+            if (!snapshot || !snapshot.id || !snapshot.title || !snapshot.updated_at ||
+                String(snapshot.id) !== String(article.id)) {
+              editorStatus.textContent = "تعذر التحقق من النسخة الأصلية للمقال. أعد تحميل قائمة الإدارة وافتح المقال من جديد قبل التعديل.";
+              return;
+            }
+
+            const patch = {};
+            for (const key of ["title", "category", "date", "excerpt", "content"]) {
+              if (article[key] !== (snapshot[key] ?? "")) patch[key] = article[key];
+            }
+
+            const tagsDisplay = article.tags.join(", ");
+            if (tagsDisplay !== (snapshot.display?.tags ?? "")) {
+              patch.tags = article.tags;
+            }
+            if (article.seoTitle !== (snapshot.display?.seoTitle ?? "")) {
+              patch.seoTitle = article.seoTitle;
+            }
+            if (article.seoDescription !== (snapshot.display?.seoDescription ?? "")) {
+              patch.seoDescription = article.seoDescription;
+            }
+            if (article.seoKeywords !== (snapshot.display?.seoKeywords ?? "")) {
+              patch.seoKeywords = article.seoKeywords;
+            }
+            if (article.canonicalUrl !== (snapshot.display?.canonicalUrl ?? "")) {
+              patch.canonicalUrl = article.canonicalUrl;
+            }
+            if (article.ogImage !== (snapshot.display?.ogImage ?? "")) {
+              patch.ogImage = article.ogImage;
+            }
+
+            const oldSchedule = snapshot.scheduled_at || null;
+            const oldScheduleTime = oldSchedule ? new Date(oldSchedule).getTime() : null;
+            const newScheduleTime = article.scheduledAt ? new Date(article.scheduledAt).getTime() : null;
+
+            if (article.scheduledAt) {
+              if (!Number.isFinite(oldScheduleTime) || oldScheduleTime !== newScheduleTime) {
+                patch.scheduledAt = article.scheduledAt;
+              }
+            } else if (oldSchedule) {
+              patch.publishImmediately = true;
+            }
+
+            if (!Object.keys(patch).length) {
+              editorStatus.textContent = "لا توجد تغييرات جديدة لحفظها.";
+              return;
+            }
+
+            operations = [{
+              operation: "update",
+              id: article.id,
+              expectedTitle: snapshot.title,
+              expectedUpdatedAt: snapshot.updated_at,
+              patch
+            }];
+          }
+
+          saveButton.disabled = true;
+          saveButton.textContent = "جارٍ الحفظ...";
+          editorStatus.textContent = "جارٍ تنفيذ عملية الحفظ الموحدة والتحقق منها...";
+
+          let requestId = "";
+          let payloadHash = "";
+          let confirmedResult = null;
+          let failureMessage = "";
+          let ambiguous = false;
+
           try {
-            const response = await fetch("/api/articles", {
-              method:"POST",
-              headers:{"Content-Type":"application/json","Accept":"application/json"},
-              credentials:"same-origin",
-              body:JSON.stringify({action:"save",article}),
-              cache:"no-store"
-            });
-            saveResponseStatus = response.status;
-            const result = await response.json().catch(()=>({}));
-            if (!response.ok || !result.ok) {
-              if (response.status === 401) { adminAuthenticated = false; throw new Error("انتهت جلسة المالك. سجّل الدخول مجددًا بحساب GitHub alabqry55."); }
-              if (response.status === 409) throw new Error(result.error || "هذا العنوان موجود بالفعل؛ لم يتم إنشاء نسخة مكررة.");
-              const detail = result.error || ("فشل الحفظ (HTTP "+response.status+").");              throw new Error(result.requestId ? detail + " رقم التتبع: " + result.requestId : detail);
-            }
-            editorStatus.textContent = "تم تأكيد الحفظ السحابي. جارٍ إعادة تحميل القائمة من قاعدة البيانات...";
-            const refreshed = await fetch("/api/articles", {headers:{"Accept":"application/json"},credentials:"same-origin",cache:"no-store"});
-            const refreshedData = await refreshed.json().catch(()=>({}));
-            if (!refreshed.ok || !refreshedData.admin || !Array.isArray(refreshedData.articles)) {
-              throw new Error("تم إرسال الحفظ، لكن تعذر تأكيد القائمة المحدثة. أعد تحميل الإدارة للتحقق.");
-            }
-            articles = filterUniqueArticles(refreshedData.articles);
-            editForm.hidden = true;
-            render();
-            editorStatus.textContent = creatingArticle ? (article.scheduledAt ? "تم حفظ المقال وجدولة نشره سحابيًا." : "تم حفظ المقال الجديد ونشره فورًا، مع تأكيد الحفظ في قاعدة البيانات.") : "تم حفظ المقال وتأكيد بياناته السحابية.";
-          } catch (error) {
-            // A failed response does not prove that D1 rejected the write. Read the row back
-            // before reporting failure, so a committed save is not needlessly submitted again.
-            if ((saveResponseStatus >= 500 || error instanceof TypeError ||
-                 String(error?.message || "").includes("تعذر تأكيد القائمة المحدثة")) && adminAuthenticated) {
-              try {
-                const checkResponse = await fetch("/api/articles", {
-                  headers:{"Accept":"application/json"},
-                  credentials:"same-origin",
-                  cache:"no-store"
-                });
-                const checkData = await checkResponse.json().catch(()=>({}));
-                const confirmed = checkResponse.ok && checkData.admin === true &&
-                  Array.isArray(checkData.articles) && checkData.articles.some(saved =>
-                    String(saved.id) === String(article.id) &&
-                    saved.title === article.title &&
-                    saved.category === article.category &&
-                    saved.date === article.date &&
-                    saved.excerpt === article.excerpt &&
-                    saved.content === article.content &&
-                    (saved.scheduled_at || null) === (article.scheduledAt || null)
-                  );
-                if (confirmed) {
-                  articles = filterUniqueArticles(checkData.articles);
-                  editForm.hidden = true;
-                  render();
-                  editorStatus.textContent = "تم العثور على المقال في قاعدة البيانات والتحقق من بياناته بعد تعذر تأكيد استجابة الحفظ.";
-                  return;
+            requestId = "bulk_" + crypto.randomUUID();
+            const serializedOperations = JSON.stringify(operations);
+            const hashBuffer = await crypto.subtle.digest(
+              "SHA-256",
+              new TextEncoder().encode(serializedOperations)
+            );
+            payloadHash = [...new Uint8Array(hashBuffer)]
+              .map(byte => byte.toString(16).padStart(2, "0")).join("");
+
+            let writeResponse = null;
+            let writeResult = null;
+
+            try {
+              writeResponse = await fetch("/api/articles-bulk", {
+                method: "POST",
+                headers: {
+                  "Content-Type": "application/json",
+                  "Accept": "application/json"
+                },
+                credentials: "same-origin",
+                body: JSON.stringify({
+                  action: "bulk",
+                  requestId,
+                  articles: operations
+                }),
+                cache: "no-store"
+              });
+
+              writeResult = await writeResponse.json();
+              if (writeResponse.status === 401) {
+                adminAuthenticated = false;
+                throw new Error("انتهت جلسة المالك. سجّل الدخول مجددًا بحساب GitHub alabqry55.");
+              }
+
+              if (writeResponse.ok && writeResult?.ok === true && writeResult?.verified === true) {
+                confirmedResult = writeResult;
+              } else if (writeResponse.status === 409) {
+                throw new Error(writeResult?.error || "تعارض في بيانات المقال أو رقم العملية. لم نكرر الإرسال.");
+              } else if (writeResponse.status >= 400 && writeResponse.status < 500 && writeResponse.status !== 408) {
+                throw new Error(writeResult?.error || ("رفض الخادم الحفظ (HTTP " + writeResponse.status + ")."));
+              } else {
+                ambiguous = true;
+                failureMessage = writeResult?.error || "لم تصل استجابة حاسمة من عملية الحفظ.";
+              }
+            } catch (error) {
+              const knownClientRejection = writeResponse &&
+                writeResponse.status >= 400 &&
+                writeResponse.status < 500 &&
+                writeResponse.status !== 408;
+
+              if (knownClientRejection) {
+                if (writeResponse.status === 401) {
+                  adminAuthenticated = false;
+                  throw new Error("انتهت جلسة المالك. سجّل الدخول مجددًا بحساب GitHub alabqry55.");
                 }
-              } catch (_) {
-                // Preserve the original save error when read-back is unavailable.
+                if (writeResponse.status === 409) {
+                  throw new Error(writeResult?.error || "تعارض في بيانات المقال أو رقم العملية. لم نكرر الإرسال.");
+                }
+                throw new Error(writeResult?.error || ("رفض الخادم الحفظ (HTTP " + writeResponse.status + ")."));
+              }
+
+              if (error instanceof Error && !ambiguous &&
+                  String(error.message).includes("انتهت جلسة المالك")) {
+                throw error;
+              }
+              ambiguous = true;
+              failureMessage = error?.message || "انقطع الاتصال أثناء إرسال عملية الحفظ.";
+            }
+
+            if (!confirmedResult && ambiguous) {
+              editorStatus.textContent = "الاستجابة غير حاسمة؛ جارٍ الاستعلام عن حالة العملية نفسها دون إعادة إرسال الكتابة...";
+              try {
+                const statusResponse = await fetch("/api/articles-bulk", {
+                  method: "POST",
+                  headers: {
+                    "Content-Type": "application/json",
+                    "Accept": "application/json"
+                  },
+                  credentials: "same-origin",
+                  body: JSON.stringify({
+                    action: "status",
+                    requestId,
+                    payloadHash
+                  }),
+                  cache: "no-store"
+                });
+                const statusResult = await statusResponse.json().catch(() => null);
+
+                if (statusResponse.status === 401) {
+                  adminAuthenticated = false;
+                  throw new Error("انتهت جلسة المالك. سجّل الدخول مجددًا بحساب GitHub alabqry55.");
+                }
+                if (statusResponse.status === 409) {
+                  throw new Error(statusResult?.error || "تعارض في بصمة العملية؛ أوقفنا المتابعة حمايةً للبيانات.");
+                }
+                if (statusResponse.ok && statusResult?.ok === true && statusResult?.verified === true) {
+                  confirmedResult = statusResult;
+                } else if (statusResponse.ok && statusResult?.found === false) {
+                  failureMessage = "لم يعثر الخادم على سجل العملية. نتيجة الكتابة غير محسومة؛ لم نعد إرسالها. افحص المقال قبل أي محاولة جديدة.";
+                } else {
+                  failureMessage = statusResult?.error || "تعذر تأكيد حالة العملية. قد تكون الكتابة تمت؛ لم نكررها حمايةً من التكرار.";
+                }
+              } catch (statusError) {
+                if (String(statusError?.message || "").includes("انتهت جلسة المالك") ||
+                    String(statusError?.message || "").includes("تعارض")) {
+                  throw statusError;
+                }
+                failureMessage = "تعذر الاستعلام عن حالة العملية بعد غموض الاستجابة. قد تكون الكتابة تمت؛ لم نكررها. " +
+                  (statusError?.message || "");
               }
             }
-            editorStatus.textContent = error?.message || "تعذر تأكيد الحفظ السحابي.";
+
+            if (!confirmedResult) {
+              throw new Error(failureMessage || "تعذر تأكيد الحفظ. لم نعد إرسال العملية.");
+            }
+
+            editorStatus.textContent = "تم تأكيد الحفظ والتحقق من العملية. جارٍ تحديث قائمة المقالات...";
+            try {
+              const refreshed = await fetch("/api/articles", {
+                headers: { "Accept": "application/json" },
+                credentials: "same-origin",
+                cache: "no-store"
+              });
+              const refreshedData = await refreshed.json().catch(() => ({}));
+              if (!refreshed.ok || !refreshedData.admin || !Array.isArray(refreshedData.articles)) {
+                throw new Error("تعذر تحديث قائمة الإدارة.");
+              }
+
+              articles = filterUniqueArticles(refreshedData.articles);
+              editingSnapshot = null;
+              editForm.hidden = true;
+              render();
+
+              const wasScheduled = creatingArticle
+                ? Boolean(article.scheduledAt)
+                : Boolean(article.scheduledAt);
+              editorStatus.textContent = creatingArticle
+                ? (wasScheduled ? "تم حفظ المقال الجديد وجدولة نشره والتحقق من العملية." : "تم حفظ المقال الجديد ونشره فورًا والتحقق من العملية.")
+                : (wasScheduled ? "تم حفظ تحديث المقال والتحقق من بياناته وجدولته." : "تم حفظ تحديث المقال والتحقق من بياناته.");
+            } catch (_) {
+              editorStatus.textContent = "تم تأكيد الحفظ في قاعدة البيانات، لكن تعذر تحديث القائمة. لا تعاود إرسال العملية؛ أعد تحميل الإدارة للتحقق.";
+            }
+          } catch (error) {
+            editorStatus.textContent = error?.message || "تعذر تأكيد عملية الحفظ.";
           } finally {
             saveButton.disabled = false;
             saveButton.textContent = "حفظ التعديلات";
@@ -1211,9 +1408,46 @@
         draftsRestoreButton.addEventListener("click", () => {
           const record = draftRecords.find(item => item.id === draftsSelect.value);
           if (!record?.article) { draftsStatus.textContent = "اختر مسودة صالحة أولًا."; return; }
-          const existsInLibrary = articles.some(item => String(item.id) === String(record.id));
-          startEditing(record.article);
-          creatingArticle = !existsInLibrary;
+          const currentArticle = articles.find(item => String(item.id) === String(record.id)) || null;
+          let articleToRestore = record.article;
+          if (currentArticle && Array.isArray(record.changedFields)) {
+            const fieldMap = {
+              title: "title", category: "category", date: "date", excerpt: "excerpt",
+              content: "content", tags: "tags", seoTitle: "seo_title",
+              seoDescription: "seo_description", seoKeywords: "seo_keywords",
+              canonicalUrl: "canonical_url", ogImage: "og_image", scheduledAt: "scheduled_at"
+            };
+            articleToRestore = { ...currentArticle };
+            for (const field of record.changedFields) {
+              const target = fieldMap[field];
+              if (!target) continue;
+              articleToRestore[target] = field === "scheduledAt"
+                ? (record.article.scheduledAt ?? null)
+                : record.article[field];
+            }
+          } else if (currentArticle) {
+            // Legacy drafts have no change manifest: overlay only nonempty values.
+            const legacyMap = {
+              title: "title", category: "category", date: "date", excerpt: "excerpt",
+              content: "content", tags: "tags", seoTitle: "seo_title",
+              seoDescription: "seo_description", seoKeywords: "seo_keywords",
+              canonicalUrl: "canonical_url", ogImage: "og_image", scheduledAt: "scheduled_at"
+            };
+            articleToRestore = { ...currentArticle };
+            for (const [source, target] of Object.entries(legacyMap)) {
+              const value = record.article[source];
+              if (source === "tags") {
+                if (Array.isArray(value) && value.length) articleToRestore[target] = value;
+              } else if (source === "scheduledAt") {
+                if (value) articleToRestore[target] = value;
+              } else if (typeof value === "string" && value.trim()) {
+                articleToRestore[target] = value;
+              }
+            }
+          }
+          startEditing(articleToRestore, currentArticle || articleToRestore);
+          creatingArticle = !currentArticle;
+          if (!currentArticle) editingSnapshot = null;
           editTitle.textContent = "استعادة مسودة: " + (record.article.title || "مسودة بلا عنوان");
           editorStatus.textContent = "تم تحميل المسودة إلى المحرر. لم يتم نشرها أو تعديل المقالات المنشورة.";
           draftsStatus.textContent = "تم تحميل المسودة إلى المحرر دون نشرها.";
@@ -1250,7 +1484,7 @@
             date: editForm.elements.date.value.trim(),
             excerpt: editForm.elements.excerpt.value.trim(),
             content: editForm.elements.content.value,
-            tags: editForm.elements.tags.value.split(/[،,\\n]+|(?=#)/).map(tag => tag.trim()).filter(Boolean),
+            tags: editForm.elements.tags.value.split(/[،,\n]+|(?=#)/).map(tag => tag.trim()).filter(Boolean),
             seoTitle: editForm.elements.seoTitle.value.trim(),
             seoDescription: editForm.elements.seoDescription.value.trim(),
             seoKeywords: editForm.elements.seoKeywords.value.trim(),
@@ -1258,6 +1492,36 @@
             ogImage: editForm.elements.ogImage.value.trim(),
             scheduledAt: editForm.elements.scheduledAt.value ? new Date(editForm.elements.scheduledAt.value).toISOString() : null
           };
+          if (!creatingArticle && editingSnapshot) {
+            const snapshot = editingSnapshot;
+            const original = {
+              title: snapshot.title ?? "", category: snapshot.category ?? "",
+              date: snapshot.date ?? "", excerpt: snapshot.excerpt ?? "",
+              content: snapshot.content ?? "", tags: snapshot.display?.tags ?? "",
+              seoTitle: snapshot.display?.seoTitle ?? "",
+              seoDescription: snapshot.display?.seoDescription ?? "",
+              seoKeywords: snapshot.display?.seoKeywords ?? "",
+              canonicalUrl: snapshot.display?.canonicalUrl ?? "",
+              ogImage: snapshot.display?.ogImage ?? "",
+              scheduledAt: snapshot.scheduled_at || null
+            };
+            const current = {
+              title: draft.title, category: draft.category, date: draft.date,
+              excerpt: draft.excerpt, content: draft.content,
+              tags: editForm.elements.tags.value.trim(),
+              seoTitle: draft.seoTitle, seoDescription: draft.seoDescription,
+              seoKeywords: draft.seoKeywords, canonicalUrl: draft.canonicalUrl,
+              ogImage: draft.ogImage, scheduledAt: draft.scheduledAt
+            };
+            draft.changedFields = Object.keys(current).filter(field => {
+              if (field === "scheduledAt") {
+                const before = original[field] ? Date.parse(original[field]) : null;
+                const after = current[field] ? Date.parse(current[field]) : null;
+                return before !== after;
+              }
+              return current[field] !== original[field];
+            });
+          }
           draftButton.disabled = true;
           draftButton.textContent = "جارٍ حفظ المسودة...";
           try {

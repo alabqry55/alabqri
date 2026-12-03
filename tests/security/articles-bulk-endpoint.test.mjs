@@ -306,6 +306,91 @@ test("bulk CREATE rejects an existing ID without changing the stored article", a
   assert.equal(db.articles.get(original.id).title, original.title);
 });
 
+test("bulk UPDATE changes an existing article to a future schedule", async () => {
+  const original = makeRow();
+  const db = mockDb([original]);
+  const scheduledAt = new Date(Date.now() + 86400000).toISOString();
+  const response = await send(db, {
+    action: "bulk", requestId: "bulk-test-schedule-future-001",
+    articles: [{
+      operation: "update", id: original.id,
+      expectedTitle: original.title, expectedUpdatedAt: original.updated_at,
+      patch: { scheduledAt }
+    }]
+  });
+  const result = await response.json();
+  assert.equal(response.status, 200);
+  assert.deepEqual(result.updated, [original.id]);
+  assert.deepEqual(result.immediatePublishedIds, []);
+  assert.equal(db.articles.get(original.id).scheduled_at, scheduledAt);
+});
+
+test("bulk UPDATE publishes immediately only when explicitly requested", async () => {
+  const original = makeRow({ scheduled_at: new Date(Date.now() + 86400000).toISOString() });
+  const db = mockDb([original]);
+  const response = await send(db, {
+    action: "bulk", requestId: "bulk-test-schedule-immediate-001",
+    articles: [{
+      operation: "update", id: original.id,
+      expectedTitle: original.title, expectedUpdatedAt: original.updated_at,
+      patch: { publishImmediately: true }
+    }]
+  });
+  const result = await response.json();
+  assert.equal(response.status, 200);
+  assert.deepEqual(result.immediatePublishedIds, [original.id]);
+  assert.equal(db.articles.get(original.id).scheduled_at, null);
+});
+
+test("bulk UPDATE rejects scheduledAt null without explicit immediate publishing", async () => {
+  const original = makeRow({ scheduled_at: new Date(Date.now() + 86400000).toISOString() });
+  const db = mockDb([original]);
+  const response = await send(db, {
+    action: "bulk", requestId: "bulk-test-schedule-null-001",
+    articles: [{
+      operation: "update", id: original.id,
+      expectedTitle: original.title, expectedUpdatedAt: original.updated_at,
+      patch: { scheduledAt: null }
+    }]
+  });
+  assert.equal(response.status, 400);
+  assert.equal(db.batchCount, 0);
+  assert.equal(db.articles.get(original.id).scheduled_at, original.scheduled_at);
+});
+
+test("bulk UPDATE rejects publishImmediately false without a valid scheduledAt", async () => {
+  const original = makeRow();
+  const db = mockDb([original]);
+  const response = await send(db, {
+    action: "bulk", requestId: "bulk-test-schedule-false-001",
+    articles: [{
+      operation: "update", id: original.id,
+      expectedTitle: original.title, expectedUpdatedAt: original.updated_at,
+      patch: { publishImmediately: false }
+    }]
+  });
+  assert.equal(response.status, 400);
+  assert.equal(db.batchCount, 0);
+  assert.equal(db.articles.get(original.id).scheduled_at, original.scheduled_at);
+});
+
+test("bulk UPDATE preserves the existing schedule when scheduling fields are omitted", async () => {
+  const scheduledAt = new Date(Date.now() + 86400000).toISOString();
+  const original = makeRow({ scheduled_at: scheduledAt });
+  const db = mockDb([original]);
+  const response = await send(db, {
+    action: "bulk", requestId: "bulk-test-schedule-preserve-001",
+    articles: [{
+      operation: "update", id: original.id,
+      expectedTitle: original.title, expectedUpdatedAt: original.updated_at,
+      patch: { content: "محتوى محدث مع الحفاظ على الموعد" }
+    }]
+  });
+  const result = await response.json();
+  assert.equal(response.status, 200);
+  assert.deepEqual(result.immediatePublishedIds, []);
+  assert.equal(db.articles.get(original.id).scheduled_at, scheduledAt);
+});
 test("bulk UPDATE rejects stale expectedUpdatedAt without writing", async () => {
   const original = makeRow();
   const db = mockDb([original]);
@@ -393,4 +478,199 @@ test("owner-only inventory returns unfiltered D1 rows using read-only SELECT sta
   assert.equal(result.count, 1);
   assert.equal(result.articles[0].id, "legacy-hijama-row");
   assert.ok(db.statements.every(sql => /^\s*SELECT\b/i.test(sql)));
+});
+
+async function testPayloadHash(articles) {
+  const bytes = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(JSON.stringify(articles))
+  );
+  return [...new Uint8Array(bytes)]
+    .map(byte => byte.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+test("status reports not found for an unknown operation", async () => {
+  const db = mockDb();
+  const requestId = "bulk-status-unknown-001";
+  const payloadHash = await testPayloadHash([]);
+
+  const response = await send(db, {
+    action: "status",
+    requestId,
+    payloadHash
+  });
+
+  const result = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(result.found, false);
+  assert.equal(result.requestId, requestId);
+  assert.equal(db.batchCount, 0);
+});
+
+test("status rejects a mismatched payloadHash without changing the operation", async () => {
+  const db = mockDb();
+  const requestId = "bulk-status-mismatch-001";
+  const originalHash = "a".repeat(64);
+  const suppliedHash = "b".repeat(64);
+
+  db.operations.set(requestId, {
+    request_id: requestId,
+    payload_hash: originalHash,
+    status: "committed",
+    response_json: JSON.stringify({
+      publicResult: { ok: true },
+      expectedRows: []
+    }),
+    created_at: "2026-12-01 12:00:00",
+    verified_at: null
+  });
+
+  const response = await send(db, {
+    action: "status",
+    requestId,
+    payloadHash: suppliedHash
+  });
+
+  const result = await response.json();
+  assert.equal(response.status, 409);
+  assert.equal(db.operations.get(requestId).status, "committed");
+  assert.equal(db.operations.get(requestId).payload_hash, originalHash);
+  assert.equal(db.batchCount, 0);
+  assert.ok(result.error);
+});
+
+test("status recovers a committed operation and marks it verified after checking every row", async () => {
+  const expected = makeRow({ id: "article-recovery-001" });
+  const db = mockDb([expected]);
+  const requestId = "bulk-status-recovery-001";
+  const articles = [{
+    operation: "create",
+    article: newArticle(expected.id, "Recovery test article")
+  }];
+  const payloadHash = await testPayloadHash(articles);
+
+  const publicResult = {
+    ok: true,
+    requestId,
+    saved: 1,
+    created: [expected.id],
+    updated: [],
+    ids: [expected.id],
+    immediatePublishedIds: [expected.id],
+    verified: true
+  };
+
+  db.operations.set(requestId, {
+    request_id: requestId,
+    payload_hash: payloadHash,
+    status: "committed",
+    response_json: JSON.stringify({
+      publicResult,
+      expectedRows: [expected]
+    }),
+    created_at: "2026-12-01 12:00:00",
+    verified_at: null
+  });
+
+  const response = await send(db, {
+    action: "status",
+    requestId,
+    payloadHash
+  });
+
+  const result = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(result.ok, true);
+  assert.equal(result.replayed, true);
+  assert.deepEqual(result.ids, [expected.id]);
+  assert.equal(db.operations.get(requestId).status, "verified");
+  assert.equal(db.batchCount, 0);
+
+  const storedResult = JSON.parse(
+    db.operations.get(requestId).response_json
+  );
+  assert.equal(storedResult.requestId, requestId);
+  assert.equal(storedResult.verified, true);
+  assert.equal(storedResult.expectedRows, undefined);
+});
+
+test("verified operation replay returns its stored result without another write", async () => {
+  const db = mockDb();
+  const requestId = "bulk-status-verified-001";
+  const articles = [{
+    operation: "create",
+    article: newArticle("article-verified-001", "Verified replay test")
+  }];
+  const payloadHash = await testPayloadHash(articles);
+
+  const publicResult = {
+    ok: true,
+    requestId,
+    saved: 1,
+    created: ["article-verified-001"],
+    updated: [],
+    ids: ["article-verified-001"],
+    immediatePublishedIds: ["article-verified-001"],
+    verified: true
+  };
+
+  db.operations.set(requestId, {
+    request_id: requestId,
+    payload_hash: payloadHash,
+    status: "verified",
+    response_json: JSON.stringify(publicResult),
+    created_at: "2026-12-01 12:00:00",
+    verified_at: "2026-12-01 12:01:00"
+  });
+
+  const response = await send(db, {
+    action: "status",
+    requestId,
+    payloadHash
+  });
+
+  const result = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(result.ok, true);
+  assert.equal(result.replayed, true);
+  assert.deepEqual(result.ids, publicResult.ids);
+  assert.equal(db.batchCount, 0);
+  assert.equal(db.articles.size, 0);
+  assert.equal(db.operations.get(requestId).status, "verified");
+});
+
+
+test("status refuses to verify a committed operation with empty expectedRows", async () => {
+  const db = mockDb();
+  const requestId = "bulk-status-empty-rows-001";
+  const articles = [{
+    operation: "create",
+    article: newArticle("article-empty-recovery-001", "Empty recovery test")
+  }];
+  const payloadHash = await testPayloadHash(articles);
+
+  db.operations.set(requestId, {
+    request_id: requestId,
+    payload_hash: payloadHash,
+    status: "committed",
+    response_json: JSON.stringify({
+      publicResult: { ok: true, requestId },
+      expectedRows: []
+    }),
+    created_at: "2026-12-01 12:00:00",
+    verified_at: null
+  });
+
+  const response = await send(db, {
+    action: "status",
+    requestId,
+    payloadHash
+  });
+
+  const result = await response.json();
+  assert.equal(response.status, 503);
+  assert.equal(result.verified, false);
+  assert.equal(db.operations.get(requestId).status, "committed");
+  assert.equal(db.batchCount, 0);
 });

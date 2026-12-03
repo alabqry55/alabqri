@@ -96,7 +96,7 @@ test("library cards expose direct links while preserving the existing reader UI"
   assert.ok(source.includes('permalink.href = "/articles/" + encodeURIComponent(String(a.id))'));
   assert.ok(source.includes('const permalinkForArticle = article =>'));
   assert.ok(source.includes('article.canonical_url||article.canonicalUrl||permalinkForArticle(article)'));
-  assert.ok(source.includes('article.canonical_url || permalinkForArticle(article)'));
+  assert.ok(source.includes('article.canonical_url ?? permalinkForArticle(article)'));
   assert.ok(source.includes('details.appendChild(summary)'));
   assert.ok(source.includes('classList.add("is-expanded")'));
 });

@@ -134,3 +134,58 @@ test("draft API rejects invalid category and malformed draft payloads", async ()
   });
   assert.equal(response.status, 400);
 });
+
+
+test("draft API persists an explicit changedFields manifest, including an empty list", async () => {
+  const kv = memoryKV();
+  const env = { ADMIN_SESSION_SECRET: SECRET, ARTICLE_DRAFTS: kv };
+  const modernDraft = { ...sampleDraft, changedFields: ["excerpt", "canonicalUrl"] };
+  const save = await onRequest({
+    request: await request("POST", "/api/admin/article-drafts", { action: "save", id: modernDraft.id, draft: modernDraft }),
+    env
+  });
+  assert.equal(save.status, 200);
+  const stored = [...kv.values.values()].map(value => JSON.parse(value))[0];
+  assert.deepEqual(stored.changedFields, modernDraft.changedFields);
+
+  const emptyDraft = { ...sampleDraft, id: "draft-safe-empty-002", changedFields: [] };
+  const emptySave = await onRequest({
+    request: await request("POST", "/api/admin/article-drafts", { action: "save", id: emptyDraft.id, draft: emptyDraft }),
+    env
+  });
+  assert.equal(emptySave.status, 200);
+  const emptyStored = JSON.parse(kv.values.get("owner:alabqry55:drafts:" + emptyDraft.id));
+  assert.deepEqual(emptyStored.changedFields, []);
+});
+
+test("legacy draft records remain without changedFields", async () => {
+  const kv = memoryKV();
+  const env = { ADMIN_SESSION_SECRET: SECRET, ARTICLE_DRAFTS: kv };
+  const response = await onRequest({
+    request: await request("POST", "/api/admin/article-drafts", { action: "save", id: sampleDraft.id, draft: sampleDraft }),
+    env
+  });
+  assert.equal(response.status, 200);
+  const stored = JSON.parse([...kv.values.values()][0]);
+  assert.equal(Object.prototype.hasOwnProperty.call(stored, "changedFields"), false);
+});
+
+test("draft API rejects malformed changedFields manifests", async (t) => {
+  const invalidManifests = [
+    "excerpt",
+    ["unknownField"],
+    ["title", "title"],
+    Array(13).fill("title"),
+    [null]
+  ];
+  for (const [index, changedFields] of invalidManifests.entries()) {
+    await t.test("invalid manifest " + index, async () => {
+      const draft = { ...sampleDraft, id: "draft-invalid-manifest-" + index, changedFields };
+      const response = await onRequest({
+        request: await request("POST", "/api/admin/article-drafts", { action: "save", id: draft.id, draft }),
+        env: { ADMIN_SESSION_SECRET: SECRET, ARTICLE_DRAFTS: memoryKV() }
+      });
+      assert.equal(response.status, 400);
+    });
+  }
+});
