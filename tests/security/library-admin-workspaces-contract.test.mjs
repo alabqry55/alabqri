@@ -13,11 +13,12 @@ test("owner workspace provides review and publication schedule views", () => {
   assert.ok(ui.includes("تعديل موعد النشر"));
 });
 
-test("taxonomy workspace is explicitly read-only when the save API lacks classification writes", () => {
+test("taxonomy master data stays read-only while article-level classification is editable", () => {
   assert.ok(ui.includes('["taxonomy","التصنيفات والتخصصات"]'));
   assert.ok(ui.includes("مصدر التصنيفات غير متاح"));
-  assert.ok(ui.includes("لا يتم تعديل التخصص أو نوع المادة من هذه الشاشة"));
-  assert.ok(ui.includes("لا يستقبل معرفاتهما"));
+  assert.ok(ui.includes("إدارة القوائم المرجعية للأقسام والتخصصات وأنواع المواد تظل للقراءة فقط"));
+  assert.ok(ui.includes("إسناد القسم والتخصص ونوع المادة إلى مقال بعينه"));
+  assert.ok(ui.includes("taxonomyField(\"القسم الرئيسي في التصنيف الهرمي\""));
   assert.ok(ui.includes("primary_section_id"));
 });
 
