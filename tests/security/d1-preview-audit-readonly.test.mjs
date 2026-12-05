@@ -6,8 +6,8 @@ const sql = await readFile(new URL("../../scripts/database/audit-preview-readonl
 const doc = await readFile(new URL("../../docs/database/ALABQRI_D1_PREVIEW_AUDIT.md", import.meta.url), "utf8");
 
 test("preview audit SQL contains read-only statements only", () => {
-  const statements = sql.split(";").map(part => part.trim()).filter(Boolean)
-    .filter(part => !part.split("\n").every(line => !line.trim() || line.trim().startsWith("--")));
+  const executable = sql.split("\n").filter(line => !line.trim().startsWith("--")).join("\n");
+  const statements = executable.split(";").map(part => part.trim()).filter(Boolean);
   for (const statement of statements) {
     assert.match(statement, /^(SELECT|PRAGMA)\b/i, statement.slice(0, 120));
   }
