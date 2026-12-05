@@ -17,7 +17,7 @@ test("0007 migration establishes the final eight section IDs and sort order", as
     ["knowledge-thought", "8"]
   ];
   for (const [id, order] of expected) {
-    assert.match(sql, new RegExp("WHERE id = '" + id + "'[\\s\\S]*?sort_order = " + order));
+    assert.match(sql, new RegExp("sort_order = " + order + "\\s+WHERE id = '" + id + "'"));
   }
   assert.match(sql, /'seerah-history', 'السيرة والتاريخ الإسلامي', 3, 1/);
   assert.match(sql, /name = '📿الذكر والإتزان الإيماني'/);
