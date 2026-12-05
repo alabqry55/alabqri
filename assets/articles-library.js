@@ -943,6 +943,40 @@
         });
         editCategory.classList.add("abq-editor-control");
         editCategoryWrap.appendChild(editCategory);
+        const taxonomyField = (labelText, name) => {
+          const wrap = el("label", "abq-editor-field");
+          wrap.appendChild(el("span", "", labelText));
+          const select = el("select");
+          select.name = name;
+          select.className = "abq-editor-control";
+          wrap.appendChild(select);
+          return { wrap, select };
+        };
+        const sectionField = taxonomyField("القسم الرئيسي في التصنيف الهرمي", "primarySectionId");
+        const specialtyField = taxonomyField("التخصص الفرعي (اختياري)", "primarySpecialtyId");
+        const contentTypeField = taxonomyField("نوع المادة", "contentTypeId");
+        const fillSelect = (select, rows, placeholder) => {
+          select.replaceChildren(el("option", "", placeholder));
+          select.options[0].value = "";
+          (rows || []).filter(row => row.active !== 0).forEach(row => {
+            const option = el("option", "", row.name);
+            option.value = row.id;
+            select.appendChild(option);
+          });
+        };
+        if (taxonomy?.available) {
+          fillSelect(sectionField.select, taxonomy.sections, "اختر القسم الرئيسي");
+          fillSelect(specialtyField.select, [], "بدون تخصص فرعي");
+          fillSelect(contentTypeField.select, taxonomy.contentTypes, "اختر نوع المادة");
+          sectionField.select.addEventListener("change", () => {
+            const sectionId = sectionField.select.value;
+            fillSelect(specialtyField.select, taxonomy.specialties.filter(item => String(item.primary_section_id) === sectionId), "بدون تخصص فرعي");
+            const section = librarySections.find(item => item.id === sectionId);
+            if (section) editCategory.value = section.category || section.title;
+          });
+        } else {
+          sectionField.wrap.hidden = specialtyField.wrap.hidden = contentTypeField.wrap.hidden = true;
+        }
         const scheduleWrap = el("label");
         scheduleWrap.style.cssText = "display:block;margin:.7rem 0;font-weight:700";
         scheduleWrap.appendChild(el("span", "", "موعد النشر المجدول (بتوقيت جهازك / القاهرة)"));
@@ -956,6 +990,8 @@
           el("p", "abq-editor-section-help", "حدد عنوانًا واضحًا واختر القسم الرئيسي الأنسب للمادة."),
           field("عنوان المقال أو البحث","title",""),
           editCategoryWrap,
+          sectionField.wrap, specialtyField.wrap, contentTypeField.wrap,
+          el("p", "abq-editor-section-help", "التخصص الفرعي اختياري، ولا يُفرض على مادة لا يناسبها تخصص محدد. اترك التصنيف الهرمي فارغًا للمادة القديمة غير المصنفة إذا لم تكن بصدد تصنيفها."),
           el("h4", "abq-editor-section-title", "ثانيًا: بيانات النشر"),
           el("p", "abq-editor-section-help", "احتفظ بتاريخ المادة الأصلي، واستخدم موعد الجدولة فقط إذا أردت نشرها لاحقًا."),
           field("التاريخ الأصلي الظاهر للمقال (لا يتغير تلقائيًا)","date",""),
@@ -1025,6 +1061,11 @@
             canonical_url: currentArticle?.canonical_url ?? "",
             og_image: currentArticle?.og_image ?? "",
             scheduled_at: currentArticle?.scheduled_at ?? null,
+            classification: classificationsByArticle.get(String(currentArticle?.id || "")) ? {
+              primarySectionId: String(classificationsByArticle.get(String(currentArticle.id)).primary_section_id || ""),
+              primarySpecialtyId: String(classificationsByArticle.get(String(currentArticle.id)).primary_specialty_id || ""),
+              contentTypeId: String(classificationsByArticle.get(String(currentArticle.id)).content_type_id || "")
+            } : null,
             display: {
               seoTitle: currentArticle?.seo_title || currentArticle?.title || "",
               seoDescription: currentArticle?.seo_description || currentArticle?.excerpt || "",
@@ -1037,6 +1078,11 @@
           editForm.elements.id.value = article.id;
           editForm.elements.title.value = article.title || "";
           editCategory.value = article.category || "موضوعات معرفية";
+          const articleClassification = article.classification || classificationsByArticle.get(String(article.id));
+          sectionField.select.value = articleClassification?.primarySectionId || articleClassification?.primary_section_id || "";
+          fillSelect(specialtyField.select, taxonomy?.specialties?.filter(item => String(item.primary_section_id) === sectionField.select.value) || [], "بدون تخصص فرعي");
+          specialtyField.select.value = articleClassification?.primarySpecialtyId || articleClassification?.primary_specialty_id || "";
+          contentTypeField.select.value = articleClassification?.contentTypeId || articleClassification?.content_type_id || "";
           editForm.elements.date.value = article.date || "";
           editForm.elements.scheduledAt.value = toLocalDateTime(article.scheduled_at || article.scheduledAt || "");
           editForm.elements.excerpt.value = article.excerpt || "";
@@ -1061,6 +1107,9 @@
           editForm.reset();
           editForm.elements.id.value = "article-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2,8);
           editCategory.value = "موضوعات معرفية";
+          sectionField.select.value = "";
+          fillSelect(specialtyField.select, [], "بدون تخصص فرعي");
+          contentTypeField.select.value = "";
           editTitle.textContent = "إضافة مقال أو بحث";
           editForm.elements.title.required = true;
           editForm.elements.date.required = true;
@@ -1119,6 +1168,16 @@
             ogImage: editForm.elements.ogImage.value.trim(),
             scheduledAt: scheduleInput ? new Date(scheduleInput).toISOString() : null
           };
+          const sectionId = sectionField.select.value;
+          const specialtyId = specialtyField.select.value;
+          const contentTypeId = contentTypeField.select.value;
+          if ((sectionId || specialtyId || contentTypeId) && (!sectionId || !contentTypeId)) {
+            editorStatus.textContent = "لاستكمال التصنيف الهرمي، اختر القسم الرئيسي ونوع المادة معًا. التخصص الفرعي اختياري.";
+            return;
+          }
+          if (sectionId && contentTypeId) article.classification = {
+            primarySectionId: sectionId, primarySpecialtyId: specialtyId || "", contentTypeId
+          };
 
           let operations;
           if (creatingArticle) {
@@ -1138,6 +1197,12 @@
             }
 
             const patch = {};
+            if (article.classification && JSON.stringify(article.classification) !== JSON.stringify(snapshot.classification || null)) {
+              patch.classification = article.classification;
+            } else if (!article.classification && snapshot.classification) {
+              editorStatus.textContent = "لا يمكن حذف تصنيف محفوظ من هذه الواجهة. اختر تصنيفًا بديلًا أو اتركه كما هو.";
+              return;
+            }
             for (const key of ["title", "category", "date", "excerpt", "content"]) {
               if (article[key] !== (snapshot[key] ?? "")) patch[key] = article[key];
             }
@@ -1416,7 +1481,7 @@
               title: "title", category: "category", date: "date", excerpt: "excerpt",
               content: "content", tags: "tags", seoTitle: "seo_title",
               seoDescription: "seo_description", seoKeywords: "seo_keywords",
-              canonicalUrl: "canonical_url", ogImage: "og_image", scheduledAt: "scheduled_at"
+              canonicalUrl: "canonical_url", ogImage: "og_image", scheduledAt: "scheduled_at", classification: "classification"
             };
             articleToRestore = { ...currentArticle };
             for (const field of record.changedFields) {
@@ -1432,7 +1497,7 @@
               title: "title", category: "category", date: "date", excerpt: "excerpt",
               content: "content", tags: "tags", seoTitle: "seo_title",
               seoDescription: "seo_description", seoKeywords: "seo_keywords",
-              canonicalUrl: "canonical_url", ogImage: "og_image", scheduledAt: "scheduled_at"
+              canonicalUrl: "canonical_url", ogImage: "og_image", scheduledAt: "scheduled_at", classification: "classification"
             };
             articleToRestore = { ...currentArticle };
             for (const [source, target] of Object.entries(legacyMap)) {
@@ -1491,7 +1556,12 @@
             seoKeywords: editForm.elements.seoKeywords.value.trim(),
             canonicalUrl: editForm.elements.canonicalUrl.value.trim(),
             ogImage: editForm.elements.ogImage.value.trim(),
-            scheduledAt: editForm.elements.scheduledAt.value ? new Date(editForm.elements.scheduledAt.value).toISOString() : null
+            scheduledAt: editForm.elements.scheduledAt.value ? new Date(editForm.elements.scheduledAt.value).toISOString() : null,
+            ...(sectionField.select.value && contentTypeField.select.value ? { classification: {
+              primarySectionId: sectionField.select.value,
+              primarySpecialtyId: specialtyField.select.value || "",
+              contentTypeId: contentTypeField.select.value
+            } } : {})
           };
           if (!creatingArticle && editingSnapshot) {
             const snapshot = editingSnapshot;
@@ -1504,7 +1574,8 @@
               seoKeywords: snapshot.display?.seoKeywords ?? "",
               canonicalUrl: snapshot.display?.canonicalUrl ?? "",
               ogImage: snapshot.display?.ogImage ?? "",
-              scheduledAt: snapshot.scheduled_at || null
+              scheduledAt: snapshot.scheduled_at || null,
+              classification: snapshot.classification || null
             };
             const current = {
               title: draft.title, category: draft.category, date: draft.date,
@@ -1512,7 +1583,8 @@
               tags: editForm.elements.tags.value.trim(),
               seoTitle: draft.seoTitle, seoDescription: draft.seoDescription,
               seoKeywords: draft.seoKeywords, canonicalUrl: draft.canonicalUrl,
-              ogImage: draft.ogImage, scheduledAt: draft.scheduledAt
+              ogImage: draft.ogImage, scheduledAt: draft.scheduledAt,
+              classification: draft.classification || null
             };
             draft.changedFields = Object.keys(current).filter(field => {
               if (field === "scheduledAt") {
@@ -1520,6 +1592,7 @@
                 const after = current[field] ? Date.parse(current[field]) : null;
                 return before !== after;
               }
+              if (field === "classification") return JSON.stringify(current[field]) !== JSON.stringify(original[field]);
               return current[field] !== original[field];
             });
           }
