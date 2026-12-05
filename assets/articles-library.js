@@ -765,9 +765,9 @@
           adminTriggerObserver.observe(document.body, {childList:true,subtree:true});
         }
 
-        // Owner-only workspace views reuse the existing authenticated read/save API.
-        // Taxonomy remains read-only here: the current save endpoint does not accept
-        // specialty/content-type identifiers, so the UI must not imply those are saved.
+        // Owner-only workspace views reuse the authenticated read/save API.
+        // Taxonomy master-data maintenance remains read-only; article-level assignments
+        // are persisted through the unified publisher after server-side validation.
         const adminWorkspace = el("section", "abq-admin-workspace");
         adminWorkspace.hidden = !adminMode;
         adminWorkspace.setAttribute("aria-label", "مراكز إدارة المكتبة");
@@ -841,7 +841,7 @@
               item.appendChild(workspaceAction("تعديل موعد النشر",()=>startEditing(article),true));
               workspacePanel.appendChild(item);
             });
-          } else if (activeWorkspace === "taxonomy") {            workspacePanel.append(el("p","abq-workspace-note","عرض التصنيفات من واجهة القراءة فقط. لا يتم تعديل التخصص أو نوع المادة من هذه الشاشة؛ لأن مسار الحفظ الحالي لا يستقبل معرفاتهما، ولن نضيف واجهة توحي بحفظ غير مدعوم."));
+          } else if (activeWorkspace === "taxonomy") {            workspacePanel.append(el("p","abq-workspace-note","إدارة القوائم المرجعية للأقسام والتخصصات وأنواع المواد تظل للقراءة فقط في هذه الشاشة. أما إسناد القسم والتخصص ونوع المادة إلى مقال بعينه فيتم من محرر المقال ويحفظ عبر قناة النشر الموحدة."));
             if (!taxonomy) { workspacePanel.appendChild(el("p","abq-articles-status","مصدر التصنيفات غير متاح في هذه البيئة؛ لم يتم إجراء أي تعديل على التصنيفات.")); return; }
             librarySections.forEach(section=>{
               const item=el("article","abq-workspace-item");
