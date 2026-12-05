@@ -7,7 +7,8 @@ const CATEGORIES = new Set([
   "الطب التكميلي",
   "الأذكار والاتزان",
   "البحث العلمي",
-  "موضوعات معرفية"
+  "موضوعات معرفية",
+  "السيرة والتاريخ الإسلامي"
 ]);
 const RESERVED_ID = "azkar-balance";
 const RESERVED_TITLE = normalizeTitle("🌿 أثر الأذكار في الاتزان النفسي");
