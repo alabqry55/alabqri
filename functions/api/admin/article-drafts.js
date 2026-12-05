@@ -38,6 +38,17 @@ function normalizeDraft(input) {
     if (!boundedString(value, max)) return null;
   }
   if (input.category && !CATEGORIES.has(input.category)) return null;
+  let classification;
+  if (Object.prototype.hasOwnProperty.call(input, "classification")) {
+    const value = input.classification;
+    if (value == null) classification = null;
+    else if (!value || typeof value !== "object" || Array.isArray(value) ||
+      typeof value.primarySectionId !== "string" || !/^[A-Za-z0-9_-]{1,80}$/.test(value.primarySectionId) ||
+      typeof value.contentTypeId !== "string" || !/^[A-Za-z0-9_-]{1,80}$/.test(value.contentTypeId) ||
+      (value.primarySpecialtyId != null && value.primarySpecialtyId !== "" &&
+        (typeof value.primarySpecialtyId !== "string" || !/^[A-Za-z0-9_-]{1,80}$/.test(value.primarySpecialtyId)))) return null;
+    else classification = { primarySectionId: value.primarySectionId, primarySpecialtyId: value.primarySpecialtyId || "", contentTypeId: value.contentTypeId };
+  }
   if (input.tags != null && (!Array.isArray(input.tags) || input.tags.length > 20 ||
       input.tags.some(tag => typeof tag !== "string" || tag.length > 80))) return null;
   if (input.scheduledAt != null && input.scheduledAt !== "" &&
@@ -57,7 +68,8 @@ function normalizeDraft(input) {
     seoKeywords: input.seoKeywords || "",
     canonicalUrl: input.canonicalUrl || "",
     ogImage: input.ogImage || "",
-    scheduledAt: input.scheduledAt || null
+    scheduledAt: input.scheduledAt || null,
+    ...(Object.prototype.hasOwnProperty.call(input, "classification") ? { classification } : {})
   };
 }
 
@@ -113,7 +125,7 @@ export async function onRequest({ request, env }) {
       if (!article || article.id !== id) return json({ error: "بيانات المسودة غير صالحة أو تجاوزت الحدود المسموحة." }, 400);
       const allowedChangedFields = new Set([
         "title", "category", "date", "excerpt", "content", "tags",
-        "seoTitle", "seoDescription", "seoKeywords", "canonicalUrl", "ogImage", "scheduledAt"
+        "seoTitle", "seoDescription", "seoKeywords", "canonicalUrl", "ogImage", "scheduledAt", "classification"
       ]);
       const hasChangedFields = Object.prototype.hasOwnProperty.call(body.draft, "changedFields");
       if (hasChangedFields && (
@@ -140,6 +152,7 @@ export async function onRequest({ request, env }) {
       const verified = await drafts.get(key, "json");
       if (!verified || verified.id !== id || verified.owner !== OWNER_LOGIN ||
           verified.article?.title !== article.title || verified.article?.content !== article.content ||
+          JSON.stringify(verified.article?.classification ?? null) !== JSON.stringify(article.classification ?? null) ||
           (hasChangedFields && JSON.stringify(verified.changedFields) !== JSON.stringify(body.draft.changedFields)) ||
           (!hasChangedFields && Object.prototype.hasOwnProperty.call(verified, "changedFields")) ||
           verified.updatedAt !== now) {
