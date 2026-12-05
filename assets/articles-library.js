@@ -932,7 +932,7 @@
         editCategoryWrap.appendChild(el("span", "", "القسم الرئيسي"));
         const editCategory = el("select");
         editCategory.name = "category";
-        // Present all seven canonical library sections in administration while
+        // Present all eight canonical library sections in administration while
         // preserving the existing stored category values for backward compatibility.
         // Quran and Hadith are new category values; legacy categories remain unchanged.
         librarySections.forEach((section, index) => {
