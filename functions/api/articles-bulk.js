@@ -231,7 +231,7 @@ async function verifyExpectedRows(db, expectedRows, expectedClassifications = nu
   ));
   return actualClassifications.every((actual, index) => {
     const expected = expectedClassifications[index];
-    if (expected === null) return actual === null;
+    if (expected?.unclassified === true) return actual === null;
     return Boolean(actual) && String(actual.primary_section_id) === String(expected.primary_section_id) &&
       (actual.primary_specialty_id ?? null) === (expected.primary_specialty_id ?? null) &&
       String(actual.content_type_id) === String(expected.content_type_id);
@@ -431,7 +431,7 @@ export async function onRequest({ request, env }) {
       verified: true
     };
     const expectedRows = plans.map(plan => plan.expected);
-    const expectedClassifications = plans.map(plan => plan.classification);
+    const expectedClassifications = plans.map(plan => plan.classification || { article_id: plan.id, unclassified: true });
     const committedRecord = JSON.stringify({ publicResult, expectedRows, expectedClassifications });
     const timestamp = new Date().toISOString();
     const statements = [
