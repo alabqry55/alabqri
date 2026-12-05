@@ -9,7 +9,8 @@ const CATEGORIES = new Set([
   "الطب التكميلي",
   "الأذكار والاتزان",
   "البحث العلمي",
-  "موضوعات معرفية"
+  "موضوعات معرفية",
+  "السيرة والتاريخ الإسلامي"
 ]);
 const json = (data, status = 200) => new Response(JSON.stringify(data), {
   status,
