@@ -11,6 +11,7 @@ test("unified publisher validates active section, matching specialty, and active
   assert.ok(source.includes("if (!activeContentTypes.has(contentTypeId))"));
   assert.ok(source.includes("activeSpecialties.get(specialtyId) !== sectionId"));
   assert.ok(source.includes("بيانات التصنيف الهرمي غير صالحة"));
+  assert.ok(source.includes('"canonical_url", "ogImage", "og_image", "classification"'), "classification-only patches must pass partial-update validation");
 });
 
 test("classification writes share the unified D1 batch and preserve omitted update classification", async () => {
