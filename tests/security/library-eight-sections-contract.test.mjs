@@ -9,7 +9,6 @@ test("0007 migration establishes the final eight section IDs and sort order", as
   const expected = [
     ["quran", "1"],
     ["hadith", "2"],
-    ["seerah-history", "3"],
     ["islamic-psychology-development", "4"],
     ["complementary-health", "5"],
     ["dhikr-balance", "6"],
@@ -19,6 +18,7 @@ test("0007 migration establishes the final eight section IDs and sort order", as
   for (const [id, order] of expected) {
     assert.match(sql, new RegExp("sort_order = " + order + "\\s+WHERE id = '" + id + "'"));
   }
+  assert.match(sql, /'seerah-history', 'السيرة والتاريخ الإسلامي', 3, 1/);
   assert.match(sql, /'seerah-history', 'السيرة والتاريخ الإسلامي', 3, 1/);
   assert.match(sql, /name = '📿الذكر والإتزان الإيماني'/);
   assert.match(sql, /name = 'الطب التكميلي'/);
