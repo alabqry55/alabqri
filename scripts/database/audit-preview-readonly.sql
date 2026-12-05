@@ -1,6 +1,7 @@
 -- ALABQRI D1 PREVIEW AUDIT — READ ONLY
 -- Target only: alabqri-db-preview-test
 -- Every statement below is SELECT or PRAGMA. No INSERT/UPDATE/DELETE/DDL.
+-- Each count is a standalone SELECT; no compound SELECT is used.
 -- Run with wrangler.d1-preview.jsonc and inspect every result set.
 
 SELECT 'DATABASE_AUDIT_MARKER' AS section, 'alabqri-db-preview-test' AS expected_database;
@@ -31,17 +32,12 @@ PRAGMA table_info(article_admin_audit);
 PRAGMA table_info(article_publish_operations);
 PRAGMA table_info(article_publish_update_targets);
 
-SELECT 'ROW_COUNTS' AS section, 'articles' AS table_name, COUNT(*) AS row_count FROM articles
-UNION ALL
-SELECT 'ROW_COUNTS', 'article_admin_audit', COUNT(*) FROM article_admin_audit
-UNION ALL
-SELECT 'ROW_COUNTS', 'library_sections', COUNT(*) FROM library_sections
-UNION ALL
-SELECT 'ROW_COUNTS', 'library_specialties', COUNT(*) FROM library_specialties
-UNION ALL
-SELECT 'ROW_COUNTS', 'library_content_types', COUNT(*) FROM library_content_types
-UNION ALL
-SELECT 'ROW_COUNTS', 'library_article_classification', COUNT(*) FROM library_article_classification;
+SELECT 'ROW_COUNT' AS section, 'articles' AS table_name, COUNT(*) AS row_count FROM articles;
+SELECT 'ROW_COUNT' AS section, 'article_admin_audit' AS table_name, COUNT(*) AS row_count FROM article_admin_audit;
+SELECT 'ROW_COUNT' AS section, 'library_sections' AS table_name, COUNT(*) AS row_count FROM library_sections;
+SELECT 'ROW_COUNT' AS section, 'library_specialties' AS table_name, COUNT(*) AS row_count FROM library_specialties;
+SELECT 'ROW_COUNT' AS section, 'library_content_types' AS table_name, COUNT(*) AS row_count FROM library_content_types;
+SELECT 'ROW_COUNT' AS section, 'library_article_classification' AS table_name, COUNT(*) AS row_count FROM library_article_classification;
 
 SELECT 'SECTIONS' AS section, id, name, sort_order, active
 FROM library_sections
