@@ -6,6 +6,8 @@ const read = path => readFile(new URL("../../" + path, import.meta.url), "utf8")
 
 test("unified publisher validates active section, matching specialty, and active content type", async () => {
   const source = await read("functions/api/articles-bulk.js");
+  assert.ok(source.includes("let taxonomyReady = true"));
+  assert.ok(source.includes("if (!taxonomyReady && body.articles.some"));
   assert.ok(source.includes("const resolveClassification = (value, existing)"));
   assert.ok(source.includes("if (!activeSections.has(sectionId))"));
   assert.ok(source.includes("if (!activeContentTypes.has(contentTypeId))"));
