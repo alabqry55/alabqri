@@ -19,7 +19,6 @@ test("0007 migration establishes the final eight section IDs and sort order", as
     assert.match(sql, new RegExp("sort_order = " + order + "\\s+WHERE id = '" + id + "'"));
   }
   assert.match(sql, /'seerah-history', 'السيرة والتاريخ الإسلامي', 3, 1/);
-  assert.match(sql, /'seerah-history', 'السيرة والتاريخ الإسلامي', 3, 1/);
   assert.match(sql, /name = '📿الذكر والإتزان الإيماني'/);
   assert.match(sql, /name = 'الطب التكميلي'/);
   assert.match(sql, /name = 'البحث العلمي'/);
@@ -28,10 +27,10 @@ test("0007 migration establishes the final eight section IDs and sort order", as
 
 test("0007 migration does not rewrite articles, classifications, specialties, or audit history", async () => {
   const sql = await read("migrations/0007_library_eight_sections_alignment.sql");
-  assert.doesNotMatch(sql, /\\b(?:INSERT\\s+INTO|UPDATE|DELETE\\s+FROM)\\s+articles\\b/i);
-  assert.doesNotMatch(sql, /\\b(?:INSERT\\s+INTO|UPDATE|DELETE\\s+FROM)\\s+library_article_classification\\b/i);
-  assert.doesNotMatch(sql, /\\b(?:INSERT\\s+INTO|UPDATE|DELETE\\s+FROM)\\s+library_specialties\\b/i);
-  assert.doesNotMatch(sql, /\\b(?:INSERT\\s+INTO|UPDATE|DELETE\\s+FROM)\\s+article_admin_audit\\b/i);
+  assert.doesNotMatch(sql, /\b(?:INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+articles\b/i);
+  assert.doesNotMatch(sql, /\b(?:INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+library_article_classification\b/i);
+  assert.doesNotMatch(sql, /\b(?:INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+library_specialties\b/i);
+  assert.doesNotMatch(sql, /\b(?:INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+article_admin_audit\b/i);
 });
 
 test("all article write and draft validators accept Seerah without removing legacy category values", async () => {
