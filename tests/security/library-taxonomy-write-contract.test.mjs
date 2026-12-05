@@ -21,6 +21,8 @@ test("classification writes share the unified D1 batch and preserve omitted upda
   assert.ok(source.includes("INSERT INTO library_article_classification"));
   assert.ok(source.includes("ON CONFLICT(article_id) DO UPDATE"));
   assert.ok(source.includes("expectedClassifications"));
+  assert.ok(source.includes("plan.classification || { article_id: plan.id, unclassified: true }"));
+  assert.ok(source.includes("expected?.unclassified === true"));
   assert.ok(source.includes("verifyExpectedRows(env.DB, expectedRows, expectedClassifications)"));
   assert.ok(source.includes("verifyExpectedRows(db, stored.expectedRows || [], stored.expectedClassifications)"));
 });
