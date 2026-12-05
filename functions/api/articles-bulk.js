@@ -320,8 +320,8 @@ export async function onRequest({ request, env }) {
     if (prior) return recoverOperation(env.DB, prior, payloadHash);
 
     if (!taxonomyReady && body.articles.some(item =>
-      (item.operation === "create" && own(item.article || {}, "classification")) ||
-      (item.operation === "update" && own(item.patch || {}, "classification"))
+      (item?.operation === "create" && own(item.article || {}, "classification")) ||
+      (item?.operation === "update" && own(item.patch || {}, "classification"))
     )) {
       return json({ error: "التصنيف الهرمي غير متاح في مخطط قاعدة البيانات الحالي؛ لم تُكتب أي بيانات. افحص migrations قبل المحاولة." }, 503);
     }
