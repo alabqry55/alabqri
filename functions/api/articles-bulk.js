@@ -281,10 +281,15 @@ export async function onRequest({ request, env }) {
     await env.DB.prepare("SELECT actor,action,article_id,details FROM article_admin_audit LIMIT 0").all();
     await env.DB.prepare("SELECT request_id,payload_hash,status,response_json FROM article_publish_operations LIMIT 0").all();
     await env.DB.prepare("SELECT operation_id,article_id,expected_updated_at FROM article_publish_update_targets LIMIT 0").all();
-    await env.DB.prepare("SELECT article_id,primary_section_id,primary_specialty_id,content_type_id FROM library_article_classification LIMIT 0").all();
-    await env.DB.prepare("SELECT id,active FROM library_sections LIMIT 0").all();
-    await env.DB.prepare("SELECT id,active,primary_section_id FROM library_specialties LIMIT 0").all();
-    await env.DB.prepare("SELECT id,active FROM library_content_types LIMIT 0").all();
+    let taxonomyReady = true;
+    try {
+      await env.DB.prepare("SELECT article_id,primary_section_id,primary_specialty_id,content_type_id FROM library_article_classification LIMIT 0").all();
+      await env.DB.prepare("SELECT id,active FROM library_sections LIMIT 0").all();
+      await env.DB.prepare("SELECT id,active,primary_section_id FROM library_specialties LIMIT 0").all();
+      await env.DB.prepare("SELECT id,active FROM library_content_types LIMIT 0").all();
+    } catch (_) {
+      taxonomyReady = false;
+    }
 
     const rawBody = await request.text();
     if (new TextEncoder().encode(rawBody).byteLength > MAX_BODY_BYTES) {
@@ -314,17 +319,24 @@ export async function onRequest({ request, env }) {
     const prior = await readOperation(env.DB, requestId);
     if (prior) return recoverOperation(env.DB, prior, payloadHash);
 
+    if (!taxonomyReady && body.articles.some(item =>
+      (item.operation === "create" && own(item.article || {}, "classification")) ||
+      (item.operation === "update" && own(item.patch || {}, "classification"))
+    )) {
+      return json({ error: "التصنيف الهرمي غير متاح في مخطط قاعدة البيانات الحالي؛ لم تُكتب أي بيانات. افحص migrations قبل المحاولة." }, 503);
+    }
+
     const allRowsResult = await env.DB.prepare(
       "SELECT id,title,category,date,excerpt,content,scheduled_at,tags_json,seo_title,seo_description,seo_keywords,canonical_url,og_image,created_at,updated_at FROM articles"
     ).all();
     const allRows = allRowsResult.results || [];
     const byId = new Map(allRows.map(row => [String(row.id), row]));
-    const [classificationResult, sectionResult, specialtyResult, contentTypeResult] = await Promise.all([
+    const [classificationResult, sectionResult, specialtyResult, contentTypeResult] = taxonomyReady ? await Promise.all([
       env.DB.prepare("SELECT article_id,primary_section_id,primary_specialty_id,content_type_id FROM library_article_classification").all(),
       env.DB.prepare("SELECT id,active FROM library_sections").all(),
       env.DB.prepare("SELECT id,active,primary_section_id FROM library_specialties").all(),
       env.DB.prepare("SELECT id,active FROM library_content_types").all()
-    ]);
+    ]) : [{ results: [] }, { results: [] }, { results: [] }, { results: [] }];
     const classificationsByArticle = new Map((classificationResult.results || []).map(row => [String(row.article_id), row]));
     const activeSections = new Set((sectionResult.results || []).filter(row => Number(row.active) === 1).map(row => String(row.id)));
     const activeSpecialties = new Map((specialtyResult.results || []).filter(row => Number(row.active) === 1).map(row => [String(row.id), String(row.primary_section_id || "")]));
@@ -431,7 +443,9 @@ export async function onRequest({ request, env }) {
       verified: true
     };
     const expectedRows = plans.map(plan => plan.expected);
-    const expectedClassifications = plans.map(plan => plan.classification || { article_id: plan.id, unclassified: true });
+    const expectedClassifications = taxonomyReady
+      ? plans.map(plan => plan.classification || { article_id: plan.id, unclassified: true })
+      : null;
     const committedRecord = JSON.stringify({ publicResult, expectedRows, expectedClassifications });
     const timestamp = new Date().toISOString();
     const statements = [
