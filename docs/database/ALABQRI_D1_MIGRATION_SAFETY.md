@@ -8,7 +8,7 @@
 
 ## أسباب المنع
 
-1. يحتوي مجلد `migrations/` على الملف `rollback_0002_library_taxonomy_foundation.sql`. هذا الملف يحذف:
+1. كان مجلد `migrations/` يحتوي على الملف `rollback_0002_library_taxonomy_foundation.sql`. هذا الملف يحذف:
    - `library_article_classification`
    - `library_content_types`
    - `library_specialties`
