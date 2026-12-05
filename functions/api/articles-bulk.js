@@ -82,7 +82,7 @@ function validateCore(article, partial = false) {
   const supplied = required.filter(key => own(article, key));
   if (!supplied.length && !["scheduledAt", "publishImmediately", "tags", "seoTitle", "seo_title",
       "seoDescription", "seo_description", "seoKeywords", "seo_keywords", "canonicalUrl",
-      "canonical_url", "ogImage", "og_image"].some(key => own(article, key))) {
+      "canonical_url", "ogImage", "og_image", "classification"].some(key => own(article, key))) {
     throw new Error("لا توجد حقول محددة لتحديثها.");
   }
   if (own(article, "title") && (typeof article.title !== "string" || !article.title.trim() || article.title.length > 240)) {
