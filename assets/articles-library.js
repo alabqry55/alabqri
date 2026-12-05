@@ -974,6 +974,13 @@
             const section = librarySections.find(item => item.id === sectionId);
             if (section) editCategory.value = section.category || section.title;
           });
+          editCategory.addEventListener("change", () => {
+            const section = librarySections.find(item => item.category === editCategory.value || item.title === editCategory.value);
+            if (!section || !taxonomy.sections.some(item => String(item.id) === section.id)) return;
+            sectionField.select.value = section.id;
+            fillSelect(specialtyField.select, taxonomy.specialties.filter(item => String(item.primary_section_id) === section.id), "بدون تخصص فرعي");
+            if (!specialtyField.select.querySelector('option[value="' + specialtyField.select.value + '"]')) specialtyField.select.value = "";
+          });
         } else {
           sectionField.wrap.hidden = specialtyField.wrap.hidden = contentTypeField.wrap.hidden = true;
         }
