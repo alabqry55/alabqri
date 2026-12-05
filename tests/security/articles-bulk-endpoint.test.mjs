@@ -47,9 +47,13 @@ function makeRow(overrides = {}) {
   };
 }
 
-function mockDb(seed = []) {
+function mockDb(seed = [], catalogs = {}) {
   const statements = [];
   const articles = new Map(seed.map(row => [row.id, structuredClone(row)]));
+  const classifications = new Map((catalogs.classifications || []).map(row => [String(row.article_id), structuredClone(row)]));
+  const sections = catalogs.sections || [];
+  const specialties = catalogs.specialties || [];
+  const contentTypes = catalogs.contentTypes || [];
   const operations = new Map();
   const targets = new Map();
   const audit = [];
@@ -63,9 +67,14 @@ function mockDb(seed = []) {
       bind(...values) { this.values = values; return this; },
       async all() {
         statements.push(this.sql);
+        if (this.sql.endsWith("LIMIT 0")) return { results: [] };
         if (/^SELECT id,title,category,date,excerpt,content,scheduled_at,tags_json,seo_title,seo_description,seo_keywords,canonical_url,og_image,created_at,updated_at FROM articles(?: ORDER BY created_at ASC,id ASC)?$/i.test(this.sql)) {
           return { results: [...articles.values()].map(row => structuredClone(row)) };
         }
+        if (this.sql.includes("FROM library_article_classification")) return { results: [...classifications.values()].map(row => structuredClone(row)) };
+        if (this.sql.includes("FROM library_sections")) return { results: sections.map(row => structuredClone(row)) };
+        if (this.sql.includes("FROM library_specialties")) return { results: specialties.map(row => structuredClone(row)) };
+        if (this.sql.includes("FROM library_content_types")) return { results: contentTypes.map(row => structuredClone(row)) };
         return { results: [] };
       },
       async first() {
@@ -76,6 +85,10 @@ function mockDb(seed = []) {
         }
         if (this.sql.includes("FROM articles WHERE id=")) {
           const row = articles.get(String(this.values[0]));
+          return row ? structuredClone(row) : null;
+        }
+        if (this.sql.includes("FROM library_article_classification WHERE article_id=")) {
+          const row = classifications.get(String(this.values[0]));
           return row ? structuredClone(row) : null;
         }
         return null;
@@ -130,6 +143,14 @@ function mockDb(seed = []) {
       articles.set(String(id), { ...row,title,category,date,excerpt,content,scheduled_at,tags_json,seo_title,seo_description,seo_keywords,canonical_url,og_image,updated_at });
       return;
     }
+    if (sql.startsWith("INSERT INTO library_article_classification(")) {
+      const [articleId, primarySectionId, primarySpecialtyId, contentTypeId] = v;
+      classifications.set(String(articleId), {
+        article_id: articleId, primary_section_id: primarySectionId,
+        primary_specialty_id: primarySpecialtyId, content_type_id: contentTypeId
+      });
+      return;
+    }
     if (sql.startsWith("INSERT INTO article_admin_audit(")) {
       audit.push({ values: v });
       return;
@@ -140,7 +161,7 @@ function mockDb(seed = []) {
   }
 
   return {
-    statements, articles, operations, targets, audit,
+    statements, articles, classifications, operations, targets, audit,
     get batchCount() { return batchCount; },
     set beforeBatch(fn) { beforeBatch = fn; },
     prepare,
@@ -150,6 +171,7 @@ function mockDb(seed = []) {
       const articleSnapshot = new Map([...articles].map(([k,v]) => [k,structuredClone(v)]));
       const operationSnapshot = new Map([...operations].map(([k,v]) => [k,structuredClone(v)]));
       const targetSnapshot = new Map([...targets].map(([k,v]) => [k,structuredClone(v)]));
+      const classificationSnapshot = new Map([...classifications].map(([k,v]) => [k,structuredClone(v)]));
       const auditLength = audit.length;
       try {
         for (const item of batch) {
@@ -160,6 +182,7 @@ function mockDb(seed = []) {
         articles.clear(); for (const [k,v] of articleSnapshot) articles.set(k,v);
         operations.clear(); for (const [k,v] of operationSnapshot) operations.set(k,v);
         targets.clear(); for (const [k,v] of targetSnapshot) targets.set(k,v);
+        classifications.clear(); for (const [k,v] of classificationSnapshot) classifications.set(k,v);
         audit.length = auditLength;
         throw error;
       }
