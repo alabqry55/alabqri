@@ -98,7 +98,7 @@ test("homepage article admin uses the owner OAuth session, not ARTICLES_ADMIN_KE
   assert.ok(html.includes("scheduledAt}"));
 });
 
-test("legacy article administration dashboard exposes all seven canonical categories", async () => {
+test("legacy article administration dashboard exposes all eight canonical categories", async () => {
   const html = await readFile(new URL("../../index.html", import.meta.url), "utf8");
   const selectStart = html.indexOf('<select id="abq-admin-category-input"');
   const selectEnd = html.indexOf("</select>", selectStart);
@@ -107,24 +107,26 @@ test("legacy article administration dashboard exposes all seven canonical catego
   for (const label of [
     "القرآن الكريم وعلومه",
     "الحديث الشريف وعلومه",
-    "03 📿 الذكر والإتزان الإيماني",
+    "السيرة والتاريخ الإسلامي",
     "علم النفس الإسلامي والتنمية البشرية",
-    "الطب التكميلي والتوعية الصحية",
-    "الأبحاث والدراسات",
-    "المعرفة والفكر"
+    "الطب التكميلي",
+    "📿الذكر والإتزان الإيماني",
+    "البحث العلمي",
+    "موضوعات معرفية"
   ]) assert.ok(selector.includes(label), "legacy admin selector missing: " + label);
   for (const value of [
     "القرآن الكريم وعلومه",
     "الحديث الشريف وعلومه",
-    "الأذكار والاتزان",
+    "السيرة والتاريخ الإسلامي",
     "التنمية البشرية",
     "الطب التكميلي",
+    "الأذكار والاتزان",
     "البحث العلمي",
     "موضوعات معرفية"
   ]) assert.ok(selector.includes('value="' + value + '"'), "legacy admin selector missing stored value: " + value);
 });
 
-test("seven-section library replaces the legacy article list only after a valid API response", async () => {
+test("eight-section library replaces the legacy article list only after a valid API response", async () => {
   const html = await readFile(new URL("../../index.html", import.meta.url), "utf8");
   const source = await readFile(new URL("../../assets/articles-library.js", import.meta.url), "utf8");
   assert.ok(html.includes('id="abq-articles-list"'));
@@ -201,9 +203,9 @@ test("OAuth callback configuration rejects non-HTTPS and foreign hosts", async (
 });
 
 
-test("new article library exposes subject sections and client-side search without changing stored category values", async () => {
+test("new article library exposes the eight subject sections and client-side search without changing stored category values", async () => {
   const source = await readFile(new URL("../../assets/articles-library.js", import.meta.url), "utf8");
-  for (const section of ["القرآن الكريم وعلومه","الحديث الشريف وعلومه","الذكر والإتزان الإيماني","علم النفس الإسلامي والتنمية البشرية","الطب التكميلي والتوعية الصحية","الأبحاث والدراسات","المعرفة والفكر"]) {
+  for (const section of ["القرآن الكريم وعلومه","الحديث الشريف وعلومه","السيرة والتاريخ الإسلامي","علم النفس الإسلامي والتنمية البشرية","الطب التكميلي","الذكر والإتزان الإيماني","البحث العلمي","موضوعات معرفية"]) {
     assert.ok(source.includes(section), "missing library section: " + section);
   }
   assert.ok(source.includes('searchInput.type = "search"'));
@@ -214,11 +216,11 @@ test("new article library exposes subject sections and client-side search withou
   // Editor options are generated from canonical section definitions and preserve legacy category values.
   assert.ok(source.includes('librarySections.forEach((section, index) =>'));
   assert.ok(source.includes('option.value = section.category || section.title;'));
-  for (const category of ['category:"القرآن الكريم وعلومه"','category:"الحديث الشريف وعلومه"','category:"الأذكار والاتزان"','category:"التنمية البشرية"','category:"الطب التكميلي"','category:"البحث العلمي"','category:"موضوعات معرفية"']) {
+  for (const category of ['category:"القرآن الكريم وعلومه"','category:"الحديث الشريف وعلومه"','category:"السيرة والتاريخ الإسلامي"','category:"الأذكار والاتزان"','category:"التنمية البشرية"','category:"الطب التكميلي"','category:"البحث العلمي"','category:"موضوعات معرفية"']) {
     assert.ok(source.includes(category), "missing stored category mapping: " + category);
   }
   assert.ok(source.includes('category:"القرآن الكريم وعلومه"'));
   assert.equal(source.includes('comingSoon:true'), false);
   const api = await readFile(new URL("../../functions/api/articles.js", import.meta.url), "utf8");
-  assert.ok(api.includes('const CATEGORIES = new Set(["القرآن الكريم وعلومه","الحديث الشريف وعلومه","التنمية البشرية","الطب التكميلي","الأذكار والاتزان","البحث العلمي","موضوعات معرفية"])'));
+  assert.ok(api.includes('const CATEGORIES = new Set(["القرآن الكريم وعلومه","الحديث الشريف وعلومه","التنمية البشرية","الطب التكميلي","الأذكار والاتزان","البحث العلمي","موضوعات معرفية","السيرة والتاريخ الإسلامي"])'));
 });

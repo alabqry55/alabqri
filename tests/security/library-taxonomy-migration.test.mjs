@@ -36,7 +36,7 @@ test("library taxonomy migration seeds the five baseline content types", async (
 test("foundation migration provisions the audit sink without dropping prior audit history", async () => {
   const sql = await readFile(new URL("../../migrations/0002_library_taxonomy_foundation.sql", import.meta.url), "utf8");
   assert.match(sql, /CREATE TABLE IF NOT EXISTS article_admin_audit/i);
-  const rollback = await readFile(new URL("../../migrations/rollback_0002_library_taxonomy_foundation.sql", import.meta.url), "utf8");
+  const rollback = await readFile(new URL("../../docs/database/archived-rollbacks/rollback_0002_library_taxonomy_foundation.sql", import.meta.url), "utf8");
   assert.doesNotMatch(rollback, /DROP TABLE IF EXISTS article_admin_audit/i);
 });
 
