@@ -1,8 +1,40 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { webcrypto } from "node:crypto";
 import { onRequest as taxonomyRequest } from "../../functions/api/library/taxonomy.js";
 
+globalThis.crypto ||= webcrypto;
+
 const SITE = "https://alabqri.example";
+const SECRET = "local-test-secret-with-at-least-32-characters";
+
+function base64url(bytes) {
+  return Buffer.from(bytes).toString("base64url");
+}
+
+async function ownerCookie() {
+  const now = Math.floor(Date.now() / 1000);
+  const session = {
+    id: "312770372",
+    login: "alabqry55",
+    iat: now,
+    exp: now + 3600
+  };
+  const payload = base64url(Buffer.from(JSON.stringify(session), "utf8"));
+  const key = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(SECRET),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"]
+  );
+  const signature = await crypto.subtle.sign(
+    "HMAC",
+    key,
+    new TextEncoder().encode(payload)
+  );
+  return `__Host-abq_admin=${payload}.${base64url(signature)}`;
+}
 
 function taxonomyDb({ tables = true, complete = true, scheduleColumn = true } = {}) {
   const statements = [];
@@ -94,6 +126,25 @@ test("taxonomy endpoint never exposes classifications for future-scheduled artic
   const payload = await response.json();
   assert.equal(payload.classifications.some(row => row.article_id === "a-future"), false);
   assert.ok(db.statements.some(sql => sql.includes("julianday(scheduled_at) <= julianday('now')")));
+});
+
+test("taxonomy endpoint exposes future-scheduled classifications only to the signed owner session", async () => {
+  const db = taxonomyDb();
+  const cookie = await ownerCookie();
+  const response = await taxonomyRequest({
+    request: new Request(SITE + "/api/library/taxonomy", {
+      headers: { Cookie: cookie }
+    }),
+    env: { DB: db, ADMIN_SESSION_SECRET: SECRET }
+  });
+  assert.equal(response.status, 200);
+  const payload = await response.json();
+  assert.equal(payload.classifications.some(row => row.article_id === "a-future"), true);
+  assert.equal(payload.classifications.some(row => row.editorial_status !== undefined), false);
+  assert.ok(db.statements.some(sql =>
+    sql.startsWith("SELECT article_id,primary_section_id,primary_specialty_id,content_type_id FROM library_article_classification") &&
+    !sql.includes("scheduled_at")
+  ));
 });
 
 test("taxonomy endpoint follows the legacy public-article behavior when scheduling column is absent", async () => {

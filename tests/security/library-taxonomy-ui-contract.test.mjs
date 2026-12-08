@@ -52,18 +52,19 @@ test("admin visual entry keeps owner-only GitHub sign-in behind a clear activati
   assert.ok(ui.includes('session.owner !== "alabqry55"'));
 });
 
-test("article editor presents the seven approved sections and grouped article fields", () => {
+test("article editor presents the eight approved sections and grouped article fields", () => {
   assert.ok(ui.includes('el("button", "abq-admin-button abq-admin-button-primary", "إضافة مقال أو بحث")'));
   assert.ok(ui.includes('librarySections.forEach((section, index) =>'));
   assert.ok(ui.includes('number + " " + section.icon + " " + section.title'));
   for (const title of [
     "القرآن الكريم وعلومه",
     "الحديث الشريف وعلومه",
-    "الذكر والإتزان الإيماني",
+    "السيرة والتاريخ الإسلامي",
     "علم النفس الإسلامي والتنمية البشرية",
-    "الطب التكميلي والتوعية الصحية",
-    "الأبحاث والدراسات",
-    "المعرفة والفكر"
+    "الطب التكميلي",
+    "الذكر والإتزان الإيماني",
+    "البحث العلمي",
+    "موضوعات معرفية"
   ]) assert.ok(ui.includes(title), "missing approved section: " + title);
   assert.ok(ui.includes("أولًا: البيانات الأساسية"));
   assert.ok(ui.includes("ثانيًا: بيانات النشر"));
@@ -73,17 +74,18 @@ test("article editor presents the seven approved sections and grouped article fi
 });
 
 
-test("category filter preserves the all-sections option and displays all seven icon labels", () => {
+test("category filter preserves the all-sections option and displays all eight icon labels", () => {
   assert.ok(ui.includes('el("option","","جميع الأقسام")'), "the all-sections option must remain available");
   assert.ok(ui.includes('section.icon + " " + section.title'), "filter labels must include the section icon");
   for (const [icon,title] of [
     ["📖","القرآن الكريم وعلومه"],
     ["📜","الحديث الشريف وعلومه"],
-    ["📿","الذكر والإتزان الإيماني"],
+    ["🕌","السيرة والتاريخ الإسلامي"],
     ["🧠","علم النفس الإسلامي والتنمية البشرية"],
-    ["🌱","الطب التكميلي والتوعية الصحية"],
-    ["🔬","الأبحاث والدراسات"],
-    ["📚","المعرفة والفكر"]
+    ["🌱","الطب التكميلي"],
+    ["📿","الذكر والإتزان الإيماني"],
+    ["🔬","البحث العلمي"],
+    ["📚","موضوعات معرفية"]
   ]) {
     assert.ok(ui.includes('icon:"' + icon + '",description:') && ui.includes('title:"' + title + '"'),
       "missing icon/title mapping: " + icon + " " + title);

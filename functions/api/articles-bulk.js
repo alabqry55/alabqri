@@ -7,7 +7,8 @@ const CATEGORIES = new Set([
   "الطب التكميلي",
   "الأذكار والاتزان",
   "البحث العلمي",
-  "موضوعات معرفية"
+  "موضوعات معرفية",
+  "السيرة والتاريخ الإسلامي"
 ]);
 const RESERVED_ID = "azkar-balance";
 const RESERVED_TITLE = normalizeTitle("🌿 أثر الأذكار في الاتزان النفسي");
@@ -81,7 +82,7 @@ function validateCore(article, partial = false) {
   const supplied = required.filter(key => own(article, key));
   if (!supplied.length && !["scheduledAt", "publishImmediately", "tags", "seoTitle", "seo_title",
       "seoDescription", "seo_description", "seoKeywords", "seo_keywords", "canonicalUrl",
-      "canonical_url", "ogImage", "og_image"].some(key => own(article, key))) {
+      "canonical_url", "ogImage", "og_image", "classification"].some(key => own(article, key))) {
     throw new Error("لا توجد حقول محددة لتحديثها.");
   }
   if (own(article, "title") && (typeof article.title !== "string" || !article.title.trim() || article.title.length > 240)) {
@@ -209,7 +210,7 @@ async function readOperation(db, requestId) {
   ).bind(requestId).first();
 }
 
-async function verifyExpectedRows(db, expectedRows) {
+async function verifyExpectedRows(db, expectedRows, expectedClassifications = null) {
   if (
     !Array.isArray(expectedRows) ||
     expectedRows.length < 1 ||
@@ -223,9 +224,18 @@ async function verifyExpectedRows(db, expectedRows) {
       .bind(row.id).first()
   ));
 
-  return actualRows.every((row, index) =>
-    sameSnapshot(row, expectedRows[index])
-  );
+  const articlesMatch = actualRows.every((row, index) => sameSnapshot(row, expectedRows[index]));
+  if (!articlesMatch || !Array.isArray(expectedClassifications)) return articlesMatch;
+  const actualClassifications = await Promise.all(expectedClassifications.map(item =>
+    db.prepare("SELECT article_id,primary_section_id,primary_specialty_id,content_type_id FROM library_article_classification WHERE article_id=?1").bind(item.article_id).first()
+  ));
+  return actualClassifications.every((actual, index) => {
+    const expected = expectedClassifications[index];
+    if (expected?.unclassified === true) return actual === null;
+    return Boolean(actual) && String(actual.primary_section_id) === String(expected.primary_section_id) &&
+      (actual.primary_specialty_id ?? null) === (expected.primary_specialty_id ?? null) &&
+      String(actual.content_type_id) === String(expected.content_type_id);
+  });
 }
 
 async function recoverOperation(db, operation, payloadHash) {
@@ -237,7 +247,7 @@ async function recoverOperation(db, operation, payloadHash) {
     return json({ ...result, replayed: true });
   }
   const stored = JSON.parse(operation.response_json);
-  const verified = await verifyExpectedRows(db, stored.expectedRows || []);
+  const verified = await verifyExpectedRows(db, stored.expectedRows || [], stored.expectedClassifications);
   if (!verified) {
     return json({
       error: "العملية مسجلة لكن تعذر تأكيد جميع سجلاتها. لم تُعَد الكتابة؛ راجع الجرد قبل أي محاولة جديدة.",
@@ -271,6 +281,15 @@ export async function onRequest({ request, env }) {
     await env.DB.prepare("SELECT actor,action,article_id,details FROM article_admin_audit LIMIT 0").all();
     await env.DB.prepare("SELECT request_id,payload_hash,status,response_json FROM article_publish_operations LIMIT 0").all();
     await env.DB.prepare("SELECT operation_id,article_id,expected_updated_at FROM article_publish_update_targets LIMIT 0").all();
+    let taxonomyReady = true;
+    try {
+      await env.DB.prepare("SELECT article_id,primary_section_id,primary_specialty_id,content_type_id FROM library_article_classification LIMIT 0").all();
+      await env.DB.prepare("SELECT id,active FROM library_sections LIMIT 0").all();
+      await env.DB.prepare("SELECT id,active,primary_section_id FROM library_specialties LIMIT 0").all();
+      await env.DB.prepare("SELECT id,active FROM library_content_types LIMIT 0").all();
+    } catch (_) {
+      taxonomyReady = false;
+    }
 
     const rawBody = await request.text();
     if (new TextEncoder().encode(rawBody).byteLength > MAX_BODY_BYTES) {
@@ -300,11 +319,44 @@ export async function onRequest({ request, env }) {
     const prior = await readOperation(env.DB, requestId);
     if (prior) return recoverOperation(env.DB, prior, payloadHash);
 
+    if (!taxonomyReady && body.articles.some(item =>
+      (item?.operation === "create" && own(item.article || {}, "classification")) ||
+      (item?.operation === "update" && own(item.patch || {}, "classification"))
+    )) {
+      return json({ error: "التصنيف الهرمي غير متاح في مخطط قاعدة البيانات الحالي؛ لم تُكتب أي بيانات. افحص migrations قبل المحاولة." }, 503);
+    }
+
     const allRowsResult = await env.DB.prepare(
       "SELECT id,title,category,date,excerpt,content,scheduled_at,tags_json,seo_title,seo_description,seo_keywords,canonical_url,og_image,created_at,updated_at FROM articles"
     ).all();
     const allRows = allRowsResult.results || [];
     const byId = new Map(allRows.map(row => [String(row.id), row]));
+    const [classificationResult, sectionResult, specialtyResult, contentTypeResult] = taxonomyReady ? await Promise.all([
+      env.DB.prepare("SELECT article_id,primary_section_id,primary_specialty_id,content_type_id FROM library_article_classification").all(),
+      env.DB.prepare("SELECT id,active FROM library_sections").all(),
+      env.DB.prepare("SELECT id,active,primary_section_id FROM library_specialties").all(),
+      env.DB.prepare("SELECT id,active FROM library_content_types").all()
+    ]) : [{ results: [] }, { results: [] }, { results: [] }, { results: [] }];
+    const classificationsByArticle = new Map((classificationResult.results || []).map(row => [String(row.article_id), row]));
+    const activeSections = new Set((sectionResult.results || []).filter(row => Number(row.active) === 1).map(row => String(row.id)));
+    const activeSpecialties = new Map((specialtyResult.results || []).filter(row => Number(row.active) === 1).map(row => [String(row.id), String(row.primary_section_id || "")]));
+    const activeContentTypes = new Set((contentTypeResult.results || []).filter(row => Number(row.active) === 1).map(row => String(row.id)));
+    const resolveClassification = (value, existing) => {
+      if (value === undefined) return existing ? {
+        article_id: String(existing.article_id),
+        primary_section_id: String(existing.primary_section_id),
+        primary_specialty_id: existing.primary_specialty_id == null ? null : String(existing.primary_specialty_id),
+        content_type_id: String(existing.content_type_id)
+      } : null;
+      if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("بيانات التصنيف الهرمي غير صالحة؛ لا يمكن حذف التصنيف بإرسال قيمة فارغة.");
+      const sectionId = String(value.primarySectionId || "");
+      const specialtyId = value.primarySpecialtyId == null || value.primarySpecialtyId === "" ? null : String(value.primarySpecialtyId);
+      const contentTypeId = String(value.contentTypeId || "");
+      if (!activeSections.has(sectionId)) throw new Error("القسم الرئيسي المحدد غير موجود أو غير نشط.");
+      if (!activeContentTypes.has(contentTypeId)) throw new Error("نوع المادة المحدد غير موجود أو غير نشط.");
+      if (specialtyId && (!activeSpecialties.has(specialtyId) || activeSpecialties.get(specialtyId) !== sectionId)) throw new Error("التخصص المحدد غير نشط أو لا يتبع القسم الرئيسي المختار.");
+      return { article_id: "", primary_section_id: sectionId, primary_specialty_id: specialtyId, content_type_id: contentTypeId };
+    };
     const ids = new Set();
     const plannedTitles = new Map();
     const plans = [];
@@ -328,7 +380,11 @@ export async function onRequest({ request, env }) {
           return json({ error: "تعارض مع معرّف أو عنوان مرجعي محجوز." }, 409);
         }
         if (byId.has(articleId)) return json({ error: "معرّف الإنشاء موجود بالفعل: " + articleId }, 409);
-        plans.push({ operation: "create", id: articleId, expected, current: null, publishedImmediately: item.article.publishImmediately === true });
+        let classification;
+        try { classification = resolveClassification(item.article.classification, null); }
+        catch (error) { return json({ error: error.message }, 400); }
+        if (classification) classification.article_id = articleId;
+        plans.push({ operation: "create", id: articleId, expected, classification, current: null, publishedImmediately: item.article.publishImmediately === true });
       } else {
         const current = byId.get(articleId);
         if (!current) return json({ error: "لا يوجد مقال محفوظ بهذا المعرّف للتحديث: " + articleId }, 404);
@@ -347,8 +403,14 @@ export async function onRequest({ request, env }) {
         if (articleId === RESERVED_ID || normalizeTitle(expected.title) === RESERVED_TITLE) {
           return json({ error: "لا يمكن تعديل المقال المرجعي المحجوز من هذه القناة." }, 409);
         }
+        let classification;
+        try {
+          const existingClassification = classificationsByArticle.get(articleId) || null;
+          classification = resolveClassification(own(item.patch || {}, "classification") ? item.patch.classification : undefined, existingClassification);
+        } catch (error) { return json({ error: error.message }, 400); }
+        if (classification) classification.article_id = articleId;
         plans.push({
-          operation: "update", id: articleId, expected, current, expectedUpdatedAt: current.updated_at,
+          operation: "update", id: articleId, expected, classification, current, expectedUpdatedAt: current.updated_at,
           publishedImmediately: item.patch.publishImmediately === true,
           scheduleChanged: own(item.patch, "scheduledAt") || own(item.patch, "publishImmediately")
         });
@@ -381,7 +443,10 @@ export async function onRequest({ request, env }) {
       verified: true
     };
     const expectedRows = plans.map(plan => plan.expected);
-    const committedRecord = JSON.stringify({ publicResult, expectedRows });
+    const expectedClassifications = taxonomyReady
+      ? plans.map(plan => plan.classification || { article_id: plan.id, unclassified: true })
+      : null;
+    const committedRecord = JSON.stringify({ publicResult, expectedRows, expectedClassifications });
     const timestamp = new Date().toISOString();
     const statements = [
       env.DB.prepare(
@@ -411,6 +476,11 @@ export async function onRequest({ request, env }) {
           "UPDATE articles SET title=?1,category=?2,date=?3,excerpt=?4,content=?5,scheduled_at=?6,tags_json=?7,seo_title=?8,seo_description=?9,seo_keywords=?10,canonical_url=?11,og_image=?12,updated_at=?13 WHERE id=?14 AND updated_at=?15"
         ).bind(row.title,row.category,row.date,row.excerpt,row.content,row.scheduled_at,row.tags_json,row.seo_title,row.seo_description,row.seo_keywords,row.canonical_url,row.og_image,timestamp,row.id,plan.expectedUpdatedAt));
       }
+      if (plan.classification) {
+        statements.push(env.DB.prepare(
+          "INSERT INTO library_article_classification(article_id,primary_section_id,primary_specialty_id,content_type_id) VALUES(?1,?2,?3,?4) ON CONFLICT(article_id) DO UPDATE SET primary_section_id=excluded.primary_section_id,primary_specialty_id=excluded.primary_specialty_id,content_type_id=excluded.content_type_id,updated_at=CURRENT_TIMESTAMP"
+        ).bind(row.id,plan.classification.primary_section_id,plan.classification.primary_specialty_id,plan.classification.content_type_id));
+      }
       statements.push(env.DB.prepare(
         "INSERT INTO article_admin_audit(actor,action,article_id,details) VALUES(?1,?2,?3,?4)"
       ).bind(owner.login,plan.operation === "create" ? (row.scheduled_at ? "bulk_create_schedule" : "bulk_create_publish") :
@@ -433,7 +503,7 @@ export async function onRequest({ request, env }) {
       throw error;
     }
 
-    const verified = await verifyExpectedRows(env.DB, expectedRows);
+    const verified = await verifyExpectedRows(env.DB, expectedRows, expectedClassifications);
     if (!verified) {
       return json({
         error: "تم تسجيل العملية، لكن لم يكتمل التحقق من جميع السجلات. لا تعاود الإرسال؛ استخدم requestId نفسه للاستعلام عن النتيجة.",
