@@ -224,3 +224,19 @@ test("new article library exposes the eight subject sections and client-side sea
   const api = await readFile(new URL("../../functions/api/articles.js", import.meta.url), "utf8");
   assert.ok(api.includes('const CATEGORIES = new Set(["القرآن الكريم وعلومه","الحديث الشريف وعلومه","التنمية البشرية","الطب التكميلي","الأذكار والاتزان","البحث العلمي","موضوعات معرفية","السيرة والتاريخ الإسلامي"])'));
 });
+
+
+test("article deletion is guarded when a library classification still references it", async () => {
+  const source = await readFile(new URL("../../functions/api/articles.js", import.meta.url), "utf8");
+  const deleteStart = source.indexOf('if (body.action === "delete")');
+  const deleteEnd = source.indexOf('return json({error:"Unsupported action."}', deleteStart);
+  assert.ok(deleteStart >= 0 && deleteEnd > deleteStart, "delete handler is missing");
+  const handler = source.slice(deleteStart, deleteEnd);
+  assert.ok(handler.includes("library_article_classification"));
+  assert.ok(handler.includes("ARTICLE_CLASSIFICATION_EXISTS"));
+  assert.ok(handler.includes("},409)"));
+  assert.ok(
+    handler.indexOf("ARTICLE_CLASSIFICATION_EXISTS") < handler.indexOf("env.DB.batch(["),
+    "classification conflict must be returned before deleting the article or writing the audit row"
+  );
+});
