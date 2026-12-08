@@ -5,9 +5,9 @@
 
 SELECT 'EXPECTED_DATABASE' AS section, 'alabqri-db-preview-test' AS database_name;
 
--- Migration ledger: expected to be empty in the last known audit.
-SELECT 'MIGRATION_LEDGER' AS section, id, name, applied_at
-FROM d1_migrations ORDER BY id;
+-- Inspect the migration ledger schema first; avoid assuming Wrangler-version-specific column names.
+PRAGMA table_info(d1_migrations);
+SELECT 'MIGRATION_LEDGER_ROWS' AS section, * FROM d1_migrations;
 
 -- Exact presence of the unified publisher objects.
 SELECT 'PUBLISHER_OBJECTS' AS section, type, name, tbl_name, sql
@@ -29,6 +29,7 @@ PRAGMA table_info(article_publish_update_targets);
 -- Required article columns and current section schema/indexes.
 PRAGMA table_info(articles);
 PRAGMA table_info(library_sections);
+PRAGMA table_info(library_article_classification);
 SELECT 'SECTION_INDEXES' AS section, name, sql
 FROM sqlite_master
 WHERE type = 'index' AND tbl_name = 'library_sections'
