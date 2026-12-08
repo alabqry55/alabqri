@@ -25,7 +25,7 @@ WHERE id IN (
 );
 
 INSERT INTO library_sections (id, name, sort_order, active)
-VALUES ('seerah-history', '📜 السيرة والتاريخ الإسلامي', -1000003, 1)
+VALUES ('seerah-history', '🕌 السيرة والتاريخ الإسلامي', -1000003, 1)
 ON CONFLICT(id) DO UPDATE SET
   name = excluded.name,
   sort_order = excluded.sort_order,
@@ -33,7 +33,7 @@ ON CONFLICT(id) DO UPDATE SET
 
 UPDATE library_sections SET name = '📖 القرآن الكريم وعلومه', sort_order = 1 WHERE id = 'quran';
 UPDATE library_sections SET name = '📜 الحديث الشريف وعلومه', sort_order = 2 WHERE id = 'hadith';
-UPDATE library_sections SET name = '📜 السيرة والتاريخ الإسلامي', sort_order = 3 WHERE id = 'seerah-history';
+UPDATE library_sections SET name = '🕌 السيرة والتاريخ الإسلامي', sort_order = 3 WHERE id = 'seerah-history';
 UPDATE library_sections SET name = '📿 الذكر والإتزان الإيماني', sort_order = 4 WHERE id = 'dhikr-balance';
 UPDATE library_sections SET name = '🧠 علم النفس الإسلامي والتنمية البشرية', sort_order = 5
 WHERE id = 'islamic-psychology-development';
