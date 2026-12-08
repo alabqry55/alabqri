@@ -61,10 +61,10 @@ test("article editor presents the eight approved sections and grouped article fi
     "الحديث الشريف وعلومه",
     "السيرة والتاريخ الإسلامي",
     "علم النفس الإسلامي والتنمية البشرية",
-    "الطب التكميلي",
+    "الطب التكميلي والتوعية الصحية",
     "الذكر والإتزان الإيماني",
-    "البحث العلمي",
-    "موضوعات معرفية"
+    "الأبحاث والدراسات",
+    "المعرفة والفكر"
   ]) assert.ok(ui.includes(title), "missing approved section: " + title);
   assert.ok(ui.includes("أولًا: البيانات الأساسية"));
   assert.ok(ui.includes("ثانيًا: بيانات النشر"));
@@ -80,12 +80,12 @@ test("category filter preserves the all-sections option and displays all eight i
   for (const [icon,title] of [
     ["📖","القرآن الكريم وعلومه"],
     ["📜","الحديث الشريف وعلومه"],
-    ["🕌","السيرة والتاريخ الإسلامي"],
+    ["📜","السيرة والتاريخ الإسلامي"],
     ["🧠","علم النفس الإسلامي والتنمية البشرية"],
-    ["🌱","الطب التكميلي"],
+    ["🌱","الطب التكميلي والتوعية الصحية"],
     ["📿","الذكر والإتزان الإيماني"],
-    ["🔬","البحث العلمي"],
-    ["📚","موضوعات معرفية"]
+    ["🔬","الأبحاث والدراسات"],
+    ["📚","المعرفة والفكر"]
   ]) {
     assert.ok(ui.includes('icon:"' + icon + '",description:') && ui.includes('title:"' + title + '"'),
       "missing icon/title mapping: " + icon + " " + title);
