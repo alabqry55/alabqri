@@ -69,7 +69,7 @@ test("library fallback and both editor entry points use the exact approved eight
     html.indexOf("</select>", html.indexOf('<select id="abq-admin-category-input"')) + 9
   );
   const labels = [
-    "📖 القرآن الكريم وعلومه", "📜 الحديث الشريف وعلومه", "📜 السيرة والتاريخ الإسلامي",
+    "📖 القرآن الكريم وعلومه", "📜 الحديث الشريف وعلومه", "🕌 السيرة والتاريخ الإسلامي",
     "📿 الذكر والإتزان الإيماني", "🧠 علم النفس الإسلامي والتنمية البشرية",
     "🌱 الطب التكميلي والتوعية الصحية", "🔬 الأبحاث والدراسات", "📚 المعرفة والفكر"
   ];
