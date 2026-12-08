@@ -507,14 +507,14 @@
         // The public library is divided into clear subject areas while stored legacy
         // categories remain unchanged for backward compatibility with the API and D1.
         const legacySectionDefinitions = [
-          {id:"quran",title:"📖 القرآن الكريم وعلومه",icon:"📖",description:"القرآن والتدبر والتفسير وعلومه",category:"القرآن الكريم وعلومه"},
-          {id:"hadith",title:"📜 الحديث الشريف وعلومه",icon:"📜",description:"السنة النبوية والحديث الشريف وعلومه",category:"الحديث الشريف وعلومه"},
-          {id:"seerah-history",title:"📜 السيرة والتاريخ الإسلامي",icon:"🕌",description:"السيرة النبوية والتاريخ الإسلامي",category:"السيرة والتاريخ الإسلامي"},
-          {id:"dhikr-balance",title:"📿 الذكر والإتزان الإيماني",icon:"📿",description:"الأذكار والأدعية والاتزان الإيماني",category:"الأذكار والاتزان"},
-          {id:"islamic-psychology-development",title:"🧠 علم النفس الإسلامي والتنمية البشرية",icon:"🧠",description:"النفس والشخصية والمهارات الإنسانية",category:"التنمية البشرية"},
-          {id:"complementary-health",title:"🌱 الطب التكميلي والتوعية الصحية",icon:"🌱",description:"الممارسات التكميلية والمعرفة الصحية",category:"الطب التكميلي"},
-          {id:"research-studies",title:"🔬 الأبحاث والدراسات",icon:"🔬",description:"الأبحاث والدراسات والتحليل العلمي",category:"البحث العلمي"},
-          {id:"knowledge-thought",title:"📚 المعرفة والفكر",icon:"📚",description:"موضوعات معرفية وفكرية متنوعة",category:"موضوعات معرفية"}
+          {id:"quran",title:"القرآن الكريم وعلومه",icon:"📖",description:"القرآن والتدبر والتفسير وعلومه",category:"القرآن الكريم وعلومه"},
+          {id:"hadith",title:"الحديث الشريف وعلومه",icon:"📜",description:"السنة النبوية والحديث الشريف وعلومه",category:"الحديث الشريف وعلومه"},
+          {id:"seerah-history",title:"السيرة والتاريخ الإسلامي",icon:"🕌",description:"السيرة النبوية والتاريخ الإسلامي",category:"السيرة والتاريخ الإسلامي"},
+          {id:"dhikr-balance",title:"الذكر والإتزان الإيماني",icon:"📿",description:"الأذكار والأدعية والاتزان الإيماني",category:"الأذكار والاتزان"},
+          {id:"islamic-psychology-development",title:"علم النفس الإسلامي والتنمية البشرية",icon:"🧠",description:"النفس والشخصية والمهارات الإنسانية",category:"التنمية البشرية"},
+          {id:"complementary-health",title:"الطب التكميلي والتوعية الصحية",icon:"🌱",description:"الممارسات التكميلية والمعرفة الصحية",category:"الطب التكميلي"},
+          {id:"research-studies",title:"الأبحاث والدراسات",icon:"🔬",description:"الأبحاث والدراسات والتحليل العلمي",category:"البحث العلمي"},
+          {id:"knowledge-thought",title:"المعرفة والفكر",icon:"📚",description:"موضوعات معرفية وفكرية متنوعة",category:"موضوعات معرفية"}
         ];
         const legacySectionById = new Map(legacySectionDefinitions.map(section => [section.id, section]));
         const librarySections = taxonomy
