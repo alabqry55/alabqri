@@ -109,10 +109,10 @@ test("legacy article administration dashboard exposes all eight canonical catego
     "الحديث الشريف وعلومه",
     "السيرة والتاريخ الإسلامي",
     "علم النفس الإسلامي والتنمية البشرية",
-    "الطب التكميلي",
-    "📿الذكر والإتزان الإيماني",
-    "البحث العلمي",
-    "موضوعات معرفية"
+    "الطب التكميلي والتوعية الصحية",
+    "📿 الذكر والإتزان الإيماني",
+    "الأبحاث والدراسات",
+    "المعرفة والفكر"
   ]) assert.ok(selector.includes(label), "legacy admin selector missing: " + label);
   for (const value of [
     "القرآن الكريم وعلومه",
