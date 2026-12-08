@@ -53,7 +53,7 @@
     .abq-articles-library{direction:rtl;text-align:right;margin:1rem 0;width:100%;max-width:none;min-width:0;box-sizing:border-box;font-family:inherit}
     .abq-library-intro{display:block;margin:2px 0!important;padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;outline:0!important;line-height:1.9;font-size:1rem;color:#24352d;white-space:pre-line}#abq-unified-4way-nav .abq-unified-core img{pointer-events:none!important;cursor:default!important}
     .abq-library-sections{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:.8rem;margin:1rem 0}
-    /* One shared outer frame encloses the seven individually framed library sections. */
+    /* One shared outer frame encloses the eight individually framed library sections. */
     .abq-articles-library .abq-library-sections{border:2px solid #2563eb; border-radius:18px; padding:12px; box-sizing:border-box;}
     .abq-library-section{display:flex;flex-direction:column;align-items:flex-start;gap:.35rem;min-height:112px;padding:1rem;border:1px solid #d8e2dc;border-radius:15px;background:#fff;color:#173b2d;text-align:right;font:inherit;cursor:pointer;transition:border-color .15s,background .15s}
     .abq-library-section:hover,.abq-library-section[aria-pressed="true"]{border-color:#b88a2b;background:#fbfaf5}
@@ -507,14 +507,14 @@
         // The public library is divided into clear subject areas while stored legacy
         // categories remain unchanged for backward compatibility with the API and D1.
         const legacySectionDefinitions = [
-          {id:"quran",title:"القرآن الكريم وعلومه",icon:"📖",description:"القرآن والتدبر والتفسير وعلومه",category:"القرآن الكريم وعلومه"},
-          {id:"hadith",title:"الحديث الشريف وعلومه",icon:"📜",description:"السنة النبوية والحديث الشريف وعلومه",category:"الحديث الشريف وعلومه"},
-          {id:"seerah-history",title:"السيرة والتاريخ الإسلامي",icon:"🕌",description:"السيرة النبوية والتاريخ الإسلامي",category:"السيرة والتاريخ الإسلامي"},
-          {id:"islamic-psychology-development",title:"علم النفس الإسلامي والتنمية البشرية",icon:"🧠",description:"النفس والشخصية والمهارات الإنسانية",category:"التنمية البشرية"},
-          {id:"complementary-health",title:"الطب التكميلي",icon:"🌱",description:"الممارسات التكميلية والمعرفة الصحية",category:"الطب التكميلي"},
-          {id:"dhikr-balance",title:"الذكر والإتزان الإيماني",icon:"📿",description:"الأذكار والأدعية والاتزان الإيماني",category:"الأذكار والاتزان"},
-          {id:"research-studies",title:"البحث العلمي",icon:"🔬",description:"الأبحاث والدراسات والتحليل العلمي",category:"البحث العلمي"},
-          {id:"knowledge-thought",title:"موضوعات معرفية",icon:"📚",description:"موضوعات معرفية وفكرية متنوعة",category:"موضوعات معرفية"}
+          {id:"quran",title:"📖 القرآن الكريم وعلومه",icon:"📖",description:"القرآن والتدبر والتفسير وعلومه",category:"القرآن الكريم وعلومه"},
+          {id:"hadith",title:"📜 الحديث الشريف وعلومه",icon:"📜",description:"السنة النبوية والحديث الشريف وعلومه",category:"الحديث الشريف وعلومه"},
+          {id:"seerah-history",title:"📜 السيرة والتاريخ الإسلامي",icon:"🕌",description:"السيرة النبوية والتاريخ الإسلامي",category:"السيرة والتاريخ الإسلامي"},
+          {id:"dhikr-balance",title:"📿 الذكر والإتزان الإيماني",icon:"📿",description:"الأذكار والأدعية والاتزان الإيماني",category:"الأذكار والاتزان"},
+          {id:"islamic-psychology-development",title:"🧠 علم النفس الإسلامي والتنمية البشرية",icon:"🧠",description:"النفس والشخصية والمهارات الإنسانية",category:"التنمية البشرية"},
+          {id:"complementary-health",title:"🌱 الطب التكميلي والتوعية الصحية",icon:"🌱",description:"الممارسات التكميلية والمعرفة الصحية",category:"الطب التكميلي"},
+          {id:"research-studies",title:"🔬 الأبحاث والدراسات",icon:"🔬",description:"الأبحاث والدراسات والتحليل العلمي",category:"البحث العلمي"},
+          {id:"knowledge-thought",title:"📚 المعرفة والفكر",icon:"📚",description:"موضوعات معرفية وفكرية متنوعة",category:"موضوعات معرفية"}
         ];
         const legacySectionById = new Map(legacySectionDefinitions.map(section => [section.id, section]));
         const librarySections = taxonomy
