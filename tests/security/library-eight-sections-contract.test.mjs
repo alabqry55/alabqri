@@ -9,7 +9,7 @@ test("0007 migration establishes the approved eight section IDs, labels, and ord
   const expected = [
     ["quran", "1", "📖 القرآن الكريم وعلومه"],
     ["hadith", "2", "📜 الحديث الشريف وعلومه"],
-    ["seerah-history", "3", "📜 السيرة والتاريخ الإسلامي"],
+    ["seerah-history", "3", "🕌 السيرة والتاريخ الإسلامي"],
     ["dhikr-balance", "4", "📿 الذكر والإتزان الإيماني"],
     ["islamic-psychology-development", "5", "🧠 علم النفس الإسلامي والتنمية البشرية"],
     ["complementary-health", "6", "🌱 الطب التكميلي والتوعية الصحية"],
