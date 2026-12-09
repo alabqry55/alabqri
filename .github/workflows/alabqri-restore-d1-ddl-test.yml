@@ -17,32 +17,33 @@ jobs:
     timeout-minutes: 10
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.ALABQRI_D1_RESTORE_EDIT_TOKEN }}
-      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.ALABQRI_RESTORE_ACCOUNT_ID }}
-      PRIMARY_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-      ALABQRI_RESTORE_D1_ID: ${{ secrets.ALABQRI_RESTORE_D1_ID }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      ALABQRI_RESTORE_D1_ID: a899cb2d-903c-4ec0-a0d0-559a700f6738
+      ALABQRI_PREVIEW_D1_ID: 2ca83444-b79b-4b71-89a6-4dc9d16cf23e
+      ALABQRI_PRODUCTION_D1_ID: ec89342f-1553-48e8-969e-07dc0b86b2a7
     steps:
-      - name: Check out reconciliation branch containing the reviewed DDL and SQL scripts
+      - name: Check out the exact reviewed reconciliation commit
         uses: actions/checkout@v4
         with:
-          ref: audit/preview-reconciliation-preflight-20261209
+          ref: ee24775872c9e56f0a1f44d7eb74ae45f8f1f68b
 
-      - name: Enforce isolated target identity and dedicated edit token
+      - name: Enforce restore target identity and dedicated edit token
         shell: bash
         run: |
           set -euo pipefail
           test -n "$CLOUDFLARE_API_TOKEN" || { echo "::error::Add ALABQRI_D1_RESTORE_EDIT_TOKEN as a dedicated D1 Edit token secret"; exit 1; }
-          test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "::error::Add ALABQRI_RESTORE_ACCOUNT_ID for the separate restore-only Cloudflare account"; exit 1; }
-          test -n "$ALABQRI_RESTORE_D1_ID" || { echo "::error::Add ALABQRI_RESTORE_D1_ID for the disposable D1 database in the separate account"; exit 1; }
-          test -n "$PRIMARY_CLOUDFLARE_ACCOUNT_ID" || { echo "::error::Primary Cloudflare account ID is missing"; exit 1; }
-          test "$CLOUDFLARE_ACCOUNT_ID" != "$PRIMARY_CLOUDFLARE_ACCOUNT_ID" || { echo "::error::Restore account must differ from the primary ALABQRI Cloudflare account"; exit 1; }
+          test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "::error::CLOUDFLARE_ACCOUNT_ID is missing"; exit 1; }
+          test "$ALABQRI_RESTORE_D1_ID" = "a899cb2d-903c-4ec0-a0d0-559a700f6738" || { echo "::error::Unexpected restore D1 ID"; exit 1; }
+          test "$ALABQRI_RESTORE_D1_ID" != "$ALABQRI_PREVIEW_D1_ID" || { echo "::error::Refusing to target Preview D1"; exit 1; }
+          test "$ALABQRI_RESTORE_D1_ID" != "$ALABQRI_PRODUCTION_D1_ID" || { echo "::error::Refusing to target Production D1"; exit 1; }
 
-      - name: Create isolated restore-only Wrangler config
+      - name: Create restore-only Wrangler config in the primary account
         shell: bash
         run: |
           set -euo pipefail
           node -e 'const fs=require("node:fs"); const cfg={name:"alabqri-restore-ddl-rehearsal",compatibility_date:"2026-12-09",account_id:process.env.CLOUDFLARE_ACCOUNT_ID,d1_databases:[{binding:"DB",database_name:"alabqri-preview-restore-test",database_id:process.env.ALABQRI_RESTORE_D1_ID}]}; fs.writeFileSync("/tmp/alabqri-restore-wrangler.jsonc",JSON.stringify(cfg,null,2));'
 
-      - name: Run fresh read-only preflight on the exact isolated target
+      - name: Run fresh read-only preflight on the exact restore target
         shell: bash
         run: |
           set -euo pipefail
@@ -55,14 +56,14 @@ jobs:
           set -euo pipefail
           npx --yes wrangler@4.170.0 d1 execute alabqri-preview-restore-test --remote --config /tmp/alabqri-restore-wrangler.jsonc --command="SELECT CASE WHEN (SELECT COUNT(*) FROM articles)=32 AND (SELECT COUNT(*) FROM library_sections)=7 AND (SELECT COUNT(*) FROM library_specialties)=14 AND (SELECT COUNT(*) FROM library_content_types)=6 AND (SELECT COUNT(*) FROM library_article_classification)=5 AND (SELECT COUNT(*) FROM d1_migrations)=0 AND NOT EXISTS (SELECT 1 FROM library_sections WHERE sort_order BETWEEN -1000008 AND -1000001) AND NOT EXISTS (SELECT 1 FROM library_sections WHERE id='seerah-history') AND NOT EXISTS (SELECT 1 FROM sqlite_master WHERE name IN ('article_publish_operations','idx_article_publish_operations_created','article_publish_update_targets','trg_article_publish_update_target_guard')) AND (SELECT COUNT(*) FROM pragma_foreign_key_check)=0 THEN 'PREFLIGHT_OK' ELSE abs(-9223372036854775808) END AS safety_gate;"
 
-      - name: Align approved eight-section taxonomy on isolated restore only
+      - name: Align approved eight-section taxonomy on restore database only
         shell: bash
         run: |
           set -euo pipefail
           SQL="$(cat migrations/0007_library_eight_sections_alignment.sql)"
           npx --yes wrangler@4.170.0 d1 execute alabqri-preview-restore-test --remote --config /tmp/alabqri-restore-wrangler.jsonc --command="$SQL"
 
-      - name: Apply publisher-object DDL to isolated restore only
+      - name: Apply publisher-object DDL to restore database only
         shell: bash
         run: |
           set -euo pipefail
