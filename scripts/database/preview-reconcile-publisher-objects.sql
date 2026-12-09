@@ -1,8 +1,7 @@
--- ALABQRI Preview-only publisher object repair.
--- Controlled DDL extracted from 0006; deliberately excludes migration-ledger writes.
--- Preconditions: independently restored backup; verify articles columns; verify audit schema.
--- Execute only against alabqri-db-preview-test after the runbook gates pass.
--- This file creates only missing publisher objects. It does not modify article data.
+-- ALABQRI isolated restore-test / Preview proposal: publisher object repair.
+-- Do not run on Production. The first execution target is the disposable
+-- alabqri-preview-restore-test database only, after the runbook preflight passes.
+-- Creates missing publisher objects only; does not modify article or audit rows.
 
 CREATE TABLE IF NOT EXISTS article_publish_operations (
   request_id TEXT PRIMARY KEY,
@@ -20,12 +19,19 @@ CREATE TABLE IF NOT EXISTS article_publish_update_targets (
   operation_id TEXT NOT NULL,
   article_id TEXT NOT NULL,
   expected_updated_at TEXT NOT NULL,
-  PRIMARY KEY (operation_id, article_id)
+  PRIMARY KEY (operation_id, article_id),
+  FOREIGN KEY (operation_id)
+    REFERENCES article_publish_operations(request_id)
 );
 
 CREATE TRIGGER IF NOT EXISTS trg_article_publish_update_target_guard
 BEFORE INSERT ON article_publish_update_targets
 WHEN NOT EXISTS (
+  SELECT 1
+  FROM article_publish_operations
+  WHERE request_id = NEW.operation_id
+)
+OR NOT EXISTS (
   SELECT 1
   FROM articles
   WHERE id = NEW.article_id
