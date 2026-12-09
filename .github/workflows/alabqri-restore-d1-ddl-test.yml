@@ -1,6 +1,15 @@
 name: ALABQRI isolated restore D1 DDL rehearsal
 
 on:
+  push:
+    branches:
+      - audit/preview-reconciliation-preflight-20261209
+    paths:
+      - .github/workflows/alabqri-restore-d1-ddl-test.yml
+      - migrations/0007_library_eight_sections_alignment.sql
+      - scripts/database/preflight-preview-reconciliation.sql
+      - scripts/database/preview-reconcile-publisher-objects.sql
+      - scripts/database/postflight-preview-reconciliation.sql
   workflow_dispatch:
 
 permissions:
