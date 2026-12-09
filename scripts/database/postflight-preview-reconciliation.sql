@@ -21,6 +21,16 @@ ORDER BY type, name;
 SELECT 'UPDATE_TARGET_FOREIGN_KEYS' AS section, *
 FROM pragma_foreign_key_list('article_publish_update_targets');
 
+-- Must return no rows: the intended FK is absent or points to the wrong parent.
+SELECT 'PUBLISHER_FOREIGN_KEY_ERRORS' AS section
+WHERE NOT EXISTS (
+  SELECT 1
+  FROM pragma_foreign_key_list('article_publish_update_targets')
+  WHERE "table" = 'article_publish_operations'
+    AND "from" = 'operation_id'
+    AND "to" = 'request_id'
+);
+
 -- Must return no rows: every retained target must reference a real operation.
 SELECT 'ORPHAN_OPERATION_TARGETS' AS section, t.operation_id, t.article_id
 FROM article_publish_update_targets t
@@ -32,6 +42,41 @@ SELECT 'UPDATE_TARGET_GUARD_SQL' AS section, sql
 FROM sqlite_master
 WHERE type = 'trigger'
   AND name = 'trg_article_publish_update_target_guard';
+
+-- Canonical taxonomy contract: all eight rows must exist with exact names/order.
+WITH expected(id, name, sort_order) AS (
+  VALUES
+    ('quran', '📖 القرآن الكريم وعلومه', 1),
+    ('hadith', '📜 الحديث الشريف وعلومه', 2),
+    ('seerah-history', '📜 السيرة والتاريخ الإسلامي', 3),
+    ('dhikr-balance', '📿 الذكر والإتزان الإيماني', 4),
+    ('islamic-psychology-development', '🧠 علم النفس الإسلامي والتنمية البشرية', 5),
+    ('complementary-health', '🌱 الطب التكميلي والتوعية الصحية', 6),
+    ('research-studies', '🔬 الأبحاث والدراسات', 7),
+    ('knowledge-thought', '📚 المعرفة والفكر', 8)
+)
+SELECT 'SECTION_CONTRACT_ERRORS' AS section,
+       e.id, e.name AS expected_name, s.name AS actual_name,
+       e.sort_order AS expected_order, s.sort_order AS actual_order
+FROM expected e
+LEFT JOIN library_sections s ON s.id = e.id
+WHERE s.id IS NULL
+   OR s.name <> e.name
+   OR s.sort_order <> e.sort_order
+   OR s.active <> 1;
+
+SELECT 'UNEXPECTED_SECTION_ROWS' AS section, id, name, sort_order, active
+FROM library_sections
+WHERE id NOT IN (
+  'quran', 'hadith', 'seerah-history', 'dhikr-balance',
+  'islamic-psychology-development', 'complementary-health',
+  'research-studies', 'knowledge-thought'
+);
+
+SELECT 'DUPLICATE_SECTION_SORT_ORDERS' AS section, sort_order, COUNT(*) AS row_count
+FROM library_sections
+GROUP BY sort_order
+HAVING COUNT(*) > 1;
 
 SELECT 'SECTIONS' AS section, id, name, sort_order, active
 FROM library_sections
@@ -52,17 +97,6 @@ FROM (
 ) expected
 LEFT JOIN sqlite_master actual ON actual.name = expected.name
 WHERE actual.name IS NULL;
-
-SELECT 'SECTION_ORDER_ERRORS' AS section, id, name, sort_order
-FROM library_sections
-WHERE (id = 'quran' AND sort_order <> 1)
-   OR (id = 'hadith' AND sort_order <> 2)
-   OR (id = 'seerah-history' AND sort_order <> 3)
-   OR (id = 'dhikr-balance' AND sort_order <> 4)
-   OR (id = 'islamic-psychology-development' AND sort_order <> 5)
-   OR (id = 'complementary-health' AND sort_order <> 6)
-   OR (id = 'research-studies' AND sort_order <> 7)
-   OR (id = 'knowledge-thought' AND sort_order <> 8);
 
 SELECT 'SPECIALTY_SECTION_ERRORS' AS section, s.id, s.name, s.primary_section_id
 FROM library_specialties s
