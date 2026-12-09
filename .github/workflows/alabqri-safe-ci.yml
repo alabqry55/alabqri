@@ -1,0 +1,37 @@
+name: ALABQRI Safe CI
+
+on:
+  pull_request:
+    branches:
+      - fix/alabqri-approved-eight-section-order-20261208
+  push:
+    branches:
+      - audit/**
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: alabqri-safe-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  security-and-regression:
+    name: Security and regression tests (no deployment)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Run security and regression tests
+        run: npm run test:security
