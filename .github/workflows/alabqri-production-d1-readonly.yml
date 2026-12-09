@@ -1,4 +1,4 @@
-name: ALABQRI Production D1 read-only audit
+name: ALABQRI Production and Preview D1 read-only comparison
 
 on:
   workflow_dispatch:
@@ -7,59 +7,99 @@ permissions:
   contents: read
 
 concurrency:
-  group: alabqri-production-d1-readonly
+  group: alabqri-d1-readonly-comparison
   cancel-in-progress: false
 
 jobs:
-  production-readonly:
-    name: Read-only Production D1 comparison
+  compare:
+    name: Compare Production and Preview article IDs
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      PREVIEW_D1_ID: ${{ secrets.ALABQRI_PREVIEW_D1_ID }}
     steps:
-      - name: Check required credentials
+      - name: Validate read-only credentials and exact targets
         shell: bash
         run: |
           set -euo pipefail
           test -n "$CLOUDFLARE_API_TOKEN" || { echo "::error::Missing CLOUDFLARE_API_TOKEN"; exit 1; }
           test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "::error::Missing CLOUDFLARE_ACCOUNT_ID"; exit 1; }
+          test -n "$PREVIEW_D1_ID" || { echo "::error::Missing ALABQRI_PREVIEW_D1_ID"; exit 1; }
 
-      - name: Resolve the exact Production database and run SELECT-only checks
+      - name: Compare article records and inspect schema (SELECT and PRAGMA only)
         shell: bash
         run: |
           set -euo pipefail
           node <<'NODE'
           const account = process.env.CLOUDFLARE_ACCOUNT_ID;
           const token = process.env.CLOUDFLARE_API_TOKEN;
+          const previewId = process.env.PREVIEW_D1_ID;
           const base = `https://api.cloudflare.com/client/v4/accounts/${account}/d1`;
           const headers = { Authorization: `Bearer ${token}`, "Content-Type": "application/json" };
+
           async function api(url, options = {}) {
             const response = await fetch(url, { ...options, headers: { ...headers, ...(options.headers || {}) } });
             const body = await response.json();
-            if (!response.ok || body.success !== true) throw new Error(JSON.stringify({ status: response.status, errors: body.errors }));
+            if (!response.ok || body.success !== true) {
+              throw new Error(JSON.stringify({ status: response.status, errors: body.errors }));
+            }
             return body.result;
           }
+
           const databases = await api(`${base}/database`);
           const matches = databases.filter(db => db.name === "alabqri-db");
-          if (matches.length !== 1 || !matches[0].uuid) throw new Error("Expected exactly one database named alabqri-db; refusing to query an ambiguous target.");
-          const db = matches[0];
-          console.log("TARGET_DATABASE_NAME=" + db.name);
-          console.log("TARGET_DATABASE_ID=" + db.uuid);
-          async function query(sql) {
-            const result = await api(`${base}/database/${db.uuid}/query`, {
+          if (matches.length !== 1 || !matches[0].uuid) {
+            throw new Error("Expected exactly one database named alabqri-db; refusing to query an ambiguous target.");
+          }
+          const productionId = matches[0].uuid;
+          if (productionId === previewId) throw new Error("Production and Preview IDs unexpectedly match; refusing comparison.");
+
+          async function query(databaseId, sql) {
+            const result = await api(`${base}/database/${databaseId}/query`, {
               method: "POST",
               body: JSON.stringify({ sql })
             });
+            const rows = [];
             for (const item of result || []) {
               if (item.success !== true) throw new Error("D1 query failed: " + JSON.stringify(item));
-              for (const row of item.results || []) console.log(JSON.stringify(row));
+              rows.push(...(item.results || []));
             }
+            return rows;
           }
-          await query("SELECT 'PRODUCTION_ARTICLES_TOTAL' AS check_name, COUNT(*) AS total FROM articles");
-          await query("SELECT id, title, scheduled_at, created_at, updated_at FROM articles ORDER BY created_at, id");
-          await query("SELECT 'PRODUCTION_SECTIONS' AS check_name, COUNT(*) AS total FROM library_sections");
-          await query("SELECT 'PRODUCTION_CLASSIFICATIONS' AS check_name, COUNT(*) AS total FROM library_article_classification");
-          console.log("READ_ONLY_AUDIT_COMPLETED; only SELECT statements were issued.");
+
+          async function inspect(label, databaseId) {
+            console.log(`\n=== ${label} ===`);
+            const tables = await query(databaseId,
+              "SELECT name, type FROM sqlite_master WHERE type IN ('table','view') ORDER BY type,name");
+            console.log("SCHEMA_OBJECTS=" + JSON.stringify(tables));
+            const articleColumns = await query(databaseId, "PRAGMA table_info(articles)");
+            console.log("ARTICLES_COLUMNS=" + JSON.stringify(articleColumns));
+            const counts = await query(databaseId,
+              "SELECT COUNT(*) AS total FROM articles");
+            console.log("ARTICLE_COUNT=" + JSON.stringify(counts[0] || null));
+            const articles = await query(databaseId,
+              "SELECT id, title, scheduled_at, created_at, updated_at FROM articles ORDER BY id");
+            console.log("ARTICLE_RECORDS=" + JSON.stringify(articles));
+            return articles;
+          }
+
+          console.log("PRODUCTION_DATABASE_ID=" + productionId);
+          console.log("PREVIEW_DATABASE_ID=" + previewId);
+          const production = await inspect("PRODUCTION", productionId);
+          const preview = await inspect("PREVIEW", previewId);
+
+          const productionIds = new Set(production.map(row => String(row.id)));
+          const previewIds = new Set(preview.map(row => String(row.id)));
+          const productionOnly = production.filter(row => !previewIds.has(String(row.id)));
+          const previewOnly = preview.filter(row => !productionIds.has(String(row.id)));
+
+          console.log("\n=== ID DIFFERENCE ===");
+          console.log("PRODUCTION_ONLY_COUNT=" + productionOnly.length);
+          console.log("PRODUCTION_ONLY=" + JSON.stringify(productionOnly));
+          console.log("PREVIEW_ONLY_COUNT=" + previewOnly.length);
+          console.log("PREVIEW_ONLY=" + JSON.stringify(previewOnly));
+          console.log("COUNTS=" + JSON.stringify({ production: production.length, preview: preview.length, delta: production.length - preview.length }));
+          console.log("READ_ONLY_COMPARISON_COMPLETED; SQL statements were SELECT or PRAGMA only; no rows were written.");
           NODE
