@@ -1,22 +1,42 @@
 # ALABQRI — Preview D1 reconciliation runbook
 
-## Purpose and current verified state
+## Purpose and verified scope
 
-This runbook is for the remote Preview database `alabqri-db-preview-test` only. It does not authorize production changes.
+This runbook governs the remote Preview database `alabqri-db-preview-test` and the isolated restore-test database only. It does not authorize Production changes.
 
-The 2026-12-09 read-only checks reported:
+The last verified Preview read-only snapshot (2026-12-09) reported:
 
 - 32 articles, 5 classifications, 14 specialties, and 6 content types.
 - Seven current sections; `seerah-history` is absent.
 - No collisions in the reserved staging range `-1000008..-1000001`.
-- No orphan specialty references and no orphan classification references in the inspected queries.
+- No orphan specialty references or orphan classification references in the inspected queries.
 - `article_admin_audit` exists with the expected six columns.
 - `article_publish_operations` and `article_publish_update_targets` are absent.
 - `d1_migrations` exists but has no rows.
 - `library_sections.sort_order` is UNIQUE.
-- Earlier `PRAGMA foreign_key_check` returned no rows.
+- `PRAGMA foreign_key_check` returned no rows.
 
-These observations are a point-in-time snapshot, not a guarantee that the database has not changed since.
+These observations are point-in-time snapshots, not a guarantee that either database has not changed since.
+
+## Restore-test evidence — completed with a limitation
+
+The Preview export is:
+
+- Original path: `C:/Users/ahmed/ALABQRI_D1_Backups/alabqri-preview-20261209-001449.sql`
+- SHA-256: `187ec11972926ec516235f26a51c3b146b3cb10056c1db97fd6aff7c5008f11d`
+
+It was imported into the separate disposable D1 database `alabqri-preview-restore-test` (UUID `a899cb2d-903c-4ec0-a0d0-559a700f6738`), not into Preview or Production.
+
+Recorded restore results:
+
+- Import completed: 4,239 queries; 241 rows read; 8,602 rows written.
+- Restored counts: 32 articles, 7 sections, 14 specialties, 6 content types, 5 classifications, and 0 migration-ledger rows.
+- Section IDs and order matched the recorded Preview snapshot.
+- `PRAGMA quick_check` returned `ok`.
+- `PRAGMA foreign_key_check` returned no rows.
+- A full `PRAGMA integrity_check` was attempted but the service returned `not authorized: SQLITE_AUTH [code: 7500]`; therefore the full integrity check is **not** claimed as passed.
+
+This satisfies the available isolated-restore and quick-check gates for preparing a disposable DDL test. It does not establish a full integrity_check result, nor does it authorize any operation against Preview or Production. Keep the export unchanged and retain its SHA-256.
 
 ## Critical migration-ledger warning
 
@@ -26,91 +46,88 @@ The migration ledger is empty while migrations 0002–0004 have already material
 
 Do not insert rows into `d1_migrations` manually. Do not run the archived rollback for 0002. Do not use `--force`.
 
-The controlled SQL files in `scripts/database/` are operational repair scripts, not a replacement migration history. They intentionally do not write to `d1_migrations`. A separate migration-history strategy must be designed after both Preview and Production are audited; do not point the current production Wrangler migration directory at an empty-ledger database.
+The controlled SQL files in `scripts/database/` are operational repair scripts, not a replacement migration history. They intentionally do not write to `d1_migrations`. A separate migration-history strategy must be designed after both Preview and Production are audited.
 
-## Mandatory recovery gate
+## Publisher schema design gate
 
-The existing export file was created on the operator's machine:
+The original publisher repair script and bootstrap schema had two integrity gaps:
 
-- `C:/Users/ahmed/ALABQRI_D1_Backups/alabqri-preview-20261209-001449.sql`
-- SHA-256: `187ec11972926ec516235f26a51c3b146b3cb10056c1db97fd6aff7c5008f11d`
+1. `article_publish_update_targets.operation_id` had no foreign key to `article_publish_operations.request_id`.
+2. The target guard checked article identity and `updated_at`, but did not check that the referenced operation existed.
 
-The export has not yet been proven restorable. Before any DDL/DML:
+The bulk API inserts the operation row before target rows in one D1 `batch()`, then performs the article writes and deletes the temporary target rows in that same batch. The corrected DDL therefore adds an immediate foreign key from targets to operations and extends the trigger to reject a target whose operation does not exist, while retaining the optimistic article-version check. The transaction statement order is compatible with this constraint.
 
-1. Create a separate disposable D1 database, not production and not the existing Preview database.
-2. Import the export into that isolated database.
-3. Confirm the import completes without errors.
-4. Compare table names, row counts (especially articles, classifications, specialties, content types, and audit), key schema definitions, and `PRAGMA foreign_key_check` with the recorded Preview snapshot.
-5. Keep the original export unchanged and retain its SHA-256.
-6. If restore fails or counts/schema differ unexpectedly, stop. Do not repair the original Preview database.
+The corrected definitions are prepared in `scripts/database/preview-reconcile-publisher-objects.sql` and `schema.sql`. They have **not** been executed against any D1 database. A disposable restore-test execution and postflight must pass before any Preview proposal.
 
-No restore-test result is currently available; this gate is still open.
+## Pre-change gates for the isolated DDL test
 
-## Pre-change gates for Preview
+Immediately before any DDL on `alabqri-preview-restore-test`, rerun read-only checks against that exact database and confirm:
 
-Immediately before any controlled SQL execution, rerun the read-only preflight against the exact Preview database and confirm:
-
-- Database name and UUID are the expected Preview target.
-- The article columns required by the publisher exist: `id,title,category,date,excerpt,content,scheduled_at,updated_at,tags_json,seo_title,seo_description,seo_keywords,canonical_url,og_image`.
-- `article_admin_audit` has the expected columns and index.
-- No publisher table, index, or trigger exists with an incompatible definition.
+- Database name and UUID are the isolated restore-test target.
+- The restored counts and section catalog still match the recorded snapshot.
+- Required article columns and `article_admin_audit` schema exist.
+- Publisher tables, index, and trigger are absent, or match the corrected definitions exactly.
 - No unrelated section occupies staging values `-1000008..-1000001`.
-- All eight canonical section IDs and their current rows are understood.
-- Specialty and classification integrity queries return no errors.
-- The latest export has passed the isolated restore test.
+- `library_sections.sort_order` uniqueness and all taxonomy references remain valid.
+- `PRAGMA quick_check` returns `ok` and `PRAGMA foreign_key_check` returns no rows.
 
-If any condition differs from the recorded snapshot, stop and reassess the SQL; do not blindly rerun.
+If any condition differs, stop. Do not redirect the command to Preview or Production.
 
-## Controlled Preview execution — only after all gates pass
+## Controlled DDL test — isolated restore database only
 
-Use the operational scripts in this directory, explicitly targeting `alabqri-db-preview-test` with `wrangler.d1-preview.jsonc`:
+After the isolated preflight passes, the only permitted DDL target for this test is `alabqri-preview-restore-test`:
 
-1. `preview-reconcile-publisher-objects.sql` — creates only the two missing publisher tables, their required index, and the optimistic-update trigger. It leaves the existing audit table and its history untouched.
-2. `0007_library_eight_sections_alignment.sql` — aligns the eight approved section names and order. It does not rewrite articles, classifications, specialties, or content types. It uses temporary negative sort values; the preflight collision check is mandatory because `sort_order` is UNIQUE.
-3. `postflight-preview-reconciliation.sql` — read-only verification.
+1. `preview-reconcile-publisher-objects.sql` — creates the publisher operation and update-target tables, index, and corrected guard trigger. It must not alter article rows or audit history.
+2. `0007_library_eight_sections_alignment.sql` — only if separately approved for the isolated restore database, aligns the eight approved section names and order. It does not rewrite articles, classifications, specialties, or content types. It uses temporary negative sort values; staging-range collision checks are mandatory.
+3. `postflight-preview-reconciliation.sql` — read-only verification. Its expected object checks must include the foreign-key definition and the trigger's operation-existence guard.
 
-Do not execute steps 1–2 until the recovery and pre-change gates are explicitly satisfied. Do not execute them against Production.
+Do not run either DDL script on `alabqri-db-preview-test` or Production as part of this test. The user's prior authorization is limited to the isolated restore-test database after safety checks; it does not authorize Preview or Production writes.
 
 ## Postflight acceptance criteria
 
 The read-only postflight must show:
 
-- Exactly the eight approved section IDs, with sort_order 1–8 and the approved Arabic labels.
-- The two publisher tables, publisher index, and guard trigger exist.
+- Exactly the eight approved section IDs, with sort_order 1–8 and approved Arabic labels, if the section alignment DDL was run.
+- Both publisher tables, the publisher index, and guard trigger exist with the corrected definitions.
+- `article_publish_update_targets.operation_id` references `article_publish_operations.request_id`.
+- The trigger rejects a target with a nonexistent operation and rejects stale/missing article versions.
 - The existing audit table and audit history remain intact.
-- Counts for articles, classifications, specialties, and content types match the pre-change snapshot.
-- No missing publisher objects.
-- No section-order errors.
-- No orphan specialty or classification references.
+- Counts for articles, classifications, specialties, and content types match the pre-DDL snapshot.
+- No missing publisher objects, section-order errors, orphan specialty references, or orphan classification references.
 - `PRAGMA foreign_key_check` returns no rows.
-- No article rows were inserted, updated, or deleted by these taxonomy/publisher DDL scripts.
+- No article rows were inserted, updated, or deleted by the publisher/taxonomy DDL.
 
-The migration ledger will still be empty after these direct SQL scripts. This is intentional and must not be represented as a completed migration-history reconciliation. Do not run the old migration directory afterward.
+The migration ledger will remain empty after these controlled SQL scripts. This is intentional and is not a completed migration-history reconciliation.
 
-## Application verification after Preview postflight
+## Application verification after isolated schema test
 
-Only after the SQL postflight passes, run the existing repository test suite and deploy the relevant branch to a Preview deployment (never Production). Verify:
+Only after the isolated DDL postflight passes:
 
-- Publisher schema preflight succeeds.
-- Bulk immediate publishing sets `scheduled_at = NULL` for every article marked `publishImmediately: true`.
-- Scheduled articles require a valid future timestamp.
-- Duplicate IDs/titles are rejected without replacing existing articles.
-- Optimistic update conflicts abort the batch safely.
-- Draft save/restore remains isolated in the `ARTICLE_DRAFTS` KV namespace.
-- Public article listing and taxonomy endpoints remain readable.
+- Run repository security and regression tests.
+- Verify the API schema preflight against the isolated schema.
+- Test bulk immediate publishing with disposable records in a fully isolated test database: every `publishImmediately: true` article must have `scheduled_at = NULL`.
+- Verify scheduled articles require valid future timestamps.
+- Verify duplicate IDs/titles are rejected without replacing existing articles.
+- Verify stale optimistic updates abort the batch safely.
+- Verify draft save/restore remains isolated in the `ARTICLE_DRAFTS` KV namespace.
 
-Do not use real content for write-path tests. Use disposable test records in a dedicated test database or a fully isolated test environment, and clean them up only within that disposable environment.
+Do not use real content for write-path tests. Any disposable records must be confined to the isolated test environment.
 
 ## Production boundary
 
-Production D1, Pages production, DNS, secrets, KV, and the primary hosting configuration are out of scope. Production must receive its own independent read-only schema/data audit, backup, and recovery test before any production plan is proposed.
+Production D1, Pages production, DNS, secrets, KV, and primary hosting configuration remain out of scope. Production requires its own independent read-only schema/data audit, backup, and restore test before any production plan is proposed.
 
 ## Current completion status
 
 - Read-only Preview inspection: completed.
-- Backup export: completed; restore test: pending.
-- Publisher DDL repair script: prepared, not executed.
-- Eight-section migration: reviewed; not executed.
-- Postflight script: prepared, not executed.
-- Migration ledger reconciliation: intentionally unresolved pending a safe repository-wide migration strategy.
+- Preview export: completed.
+- Isolated restore import and count comparison: completed.
+- Isolated `quick_check`: passed.
+- Isolated `foreign_key_check`: passed with no rows.
+- Full `integrity_check`: unavailable; service returned SQLITE_AUTH.
+- Corrected publisher DDL/schema definitions: prepared, not executed.
+- Eight-section alignment migration: reviewed, not executed.
+- Isolated DDL test: pending fresh preflight and execution.
+- Preview DDL: not executed.
+- Migration-ledger reconciliation: intentionally unresolved pending a safe repository-wide strategy.
 - Production changes: none.
