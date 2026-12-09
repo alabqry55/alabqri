@@ -132,6 +132,17 @@ Production D1, Pages production, DNS, secrets, KV, and primary hosting configura
 - Migration-ledger reconciliation: intentionally unresolved pending a safe repository-wide strategy.
 - Production changes: none.
 
+## Postflight hardening — 2026-12-09
+
+The read-only postflight script was strengthened to report:
+- Missing, mislabeled, inactive, or misordered canonical section rows.
+- Unexpected extra section rows and duplicate section sort orders.
+- A missing or incorrectly targeted publisher operation foreign key.
+- Orphan publisher operation targets and missing publisher objects.
+- Specialty and classification reference errors, plus the final foreign-key check.
+
+These are diagnostic result sets: an empty error result is the expected outcome. The trigger SQL is displayed for inspection; its behavioral rejection cases still require a disposable isolated write-path test. No SQL was executed against any D1 database by this documentation/script update.
+
 ## Verification update — 2026-12-09
 
 - The approved Seerah section label is `📜 السيرة والتاريخ الإسلامي` (not the prior `🕌` variant).
