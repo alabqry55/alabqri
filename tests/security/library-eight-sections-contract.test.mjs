@@ -64,6 +64,10 @@ test("library fallback and both editor entry points use the exact approved eight
   const positions = ids.map(id => ui.indexOf(id));
   assert.ok(positions.every(position => position >= 0), "all eight section definitions must exist");
   assert.deepEqual(positions, [...positions].sort((a, b) => a - b), "fallback section order must be canonical");
+  assert.match(ui, /id:"seerah-history",title:"السيرة والتاريخ الإسلامي",icon:"📜"/);
+  assert.match(ui, /replace\(\/\^\\s\*\\d\{1,2\}\\s\+\//);
+  assert.doesNotMatch(ui, /indexOf\(section\)\s*\+\s*1\).*padStart/,
+    "public section labels must not show numeric prefixes");
   const selector = html.slice(
     html.indexOf('<select id="abq-admin-category-input"'),
     html.indexOf("</select>", html.indexOf('<select id="abq-admin-category-input"')) + 9
