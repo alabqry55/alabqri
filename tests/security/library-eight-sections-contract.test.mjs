@@ -66,8 +66,7 @@ test("library fallback and both editor entry points use the exact approved eight
   assert.deepEqual(positions, [...positions].sort((a, b) => a - b), "fallback section order must be canonical");
   assert.match(ui, /id:"seerah-history",title:"السيرة والتاريخ الإسلامي",icon:"📜"/);
   assert.match(ui, /replace\(\/\^\\s\*\\d\{1,2\}\\s\+\//);
-  assert.doesNotMatch(ui, /indexOf\(section\)\s*\+\s*1\).*padStart/,
-    "public section labels must not show numeric prefixes");
+  assert.ok(ui.includes('el("strong","",section.title)'), "public section buttons must render the canonical title without a number");
   const selector = html.slice(
     html.indexOf('<select id="abq-admin-category-input"'),
     html.indexOf("</select>", html.indexOf('<select id="abq-admin-category-input"')) + 9
