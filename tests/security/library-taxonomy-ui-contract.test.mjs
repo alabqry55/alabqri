@@ -31,8 +31,8 @@ test("library UI uses classification metadata without exposing editorial workflo
 
 test("section display normalization removes numeric prefixes and leading icons without mutating stored taxonomy", () => {
   assert.ok(ui.includes("String(section.name || legacy.title || section.id)"));
-  assert.ok(ui.includes('.replace(/^\\\\s*\\\\d{1,2}\\\\s+/, "")'));
-  assert.ok(ui.includes('.replace(/^(?:📖|📜|📿|🧠|🌱|🔬|📚)\\\\s*/, "")'));
+  assert.match(ui, /replace\(\s*\/\^\\s\*\\d\{1,2\}\\s\+\/,\s*""\)/);
+  assert.match(ui, /replace\(\s*\/\^\(\?:📖\|📜\|📿\|🧠\|🌱\|🔬\|📚\)\\s\*\/,\s*""\)/);
   assert.ok(ui.includes("section.name"));
 });
 
