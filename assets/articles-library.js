@@ -286,7 +286,7 @@
 
     // Reuse the existing article-list position instead of aborting initialization.
     // The legacy list stays visible until the API responds successfully; then the
-    // new seven-section renderer replaces only that list container (not the admin UI).
+    // new eight-section renderer replaces only that list container (not the admin UI).
     const legacyArticleList = articleTab.querySelector("#abq-articles-list");
     const headingScope = articleTab;
     const heading = Array.from(headingScope.querySelectorAll("h1,h2,h3,h4")).find(el =>
@@ -509,7 +509,7 @@
         const legacySectionDefinitions = [
           {id:"quran",title:"القرآن الكريم وعلومه",icon:"📖",description:"القرآن والتدبر والتفسير وعلومه",category:"القرآن الكريم وعلومه"},
           {id:"hadith",title:"الحديث الشريف وعلومه",icon:"📜",description:"السنة النبوية والحديث الشريف وعلومه",category:"الحديث الشريف وعلومه"},
-          {id:"seerah-history",title:"السيرة والتاريخ الإسلامي",icon:"🕌",description:"السيرة النبوية والتاريخ الإسلامي",category:"السيرة والتاريخ الإسلامي"},
+          {id:"seerah-history",title:"السيرة والتاريخ الإسلامي",icon:"📜",description:"السيرة النبوية والتاريخ الإسلامي",category:"السيرة والتاريخ الإسلامي"},
           {id:"dhikr-balance",title:"الذكر والإتزان الإيماني",icon:"📿",description:"الأذكار والأدعية والاتزان الإيماني",category:"الأذكار والاتزان"},
           {id:"islamic-psychology-development",title:"علم النفس الإسلامي والتنمية البشرية",icon:"🧠",description:"النفس والشخصية والمهارات الإنسانية",category:"التنمية البشرية"},
           {id:"complementary-health",title:"الطب التكميلي والتوعية الصحية",icon:"🌱",description:"الممارسات التكميلية والمعرفة الصحية",category:"الطب التكميلي"},
@@ -522,7 +522,7 @@
               const legacy = legacySectionById.get(String(section.id)) || {};
               return {
                 id: String(section.id),
-                title: String(section.name || legacy.title || section.id).replace(/^\s*03\s+/, "").replace(/^📿\s*/, "").replace(/📿/g, "").trim(),
+                title: String(section.name || legacy.title || section.id).replace(/^\s*\d{1,2}\s+/, "").replace(/^(?:📖|📜|📿|🧠|🌱|🔬|📚)\s*/, "").trim(),
                 icon: legacy.icon || "📚",
                 description: legacy.description || "مواد معرفية ضمن هذا القسم",
                 category: legacy.category || ""
@@ -597,7 +597,7 @@
             const button = el("button","abq-library-section");
             button.type = "button";
             button.setAttribute("aria-pressed",String(selectedSectionId === section.id));
-            button.append(el("span","",section.icon),el("strong","",String(librarySections.indexOf(section) + 1).padStart(2, "0") + " " + section.title),
+            button.append(el("span","",section.icon),el("strong","",section.title),
               el("small","",section.description + " • عدد المواد: " + total));
             button.addEventListener("click",() => {
               selectedSectionId = selectedSectionId === section.id ? "" : section.id;

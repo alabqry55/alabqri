@@ -1,0 +1,81 @@
+name: ALABQRI isolated restore D1 DDL rehearsal
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: alabqri-restore-d1-ddl-rehearsal
+  cancel-in-progress: false
+
+jobs:
+  isolated-ddl-rehearsal:
+    name: DDL rehearsal on disposable restore database only
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.ALABQRI_D1_RESTORE_EDIT_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.ALABQRI_RESTORE_ACCOUNT_ID }}
+      PRIMARY_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      ALABQRI_RESTORE_D1_ID: ${{ secrets.ALABQRI_RESTORE_D1_ID }}
+    steps:
+      - name: Check out reconciliation branch
+        uses: actions/checkout@v4
+
+      - name: Enforce isolated target identity and dedicated edit token
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$CLOUDFLARE_API_TOKEN" || { echo "::error::Add ALABQRI_D1_RESTORE_EDIT_TOKEN as a dedicated D1 Edit token secret"; exit 1; }
+          test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "::error::Add ALABQRI_RESTORE_ACCOUNT_ID for the separate restore-only Cloudflare account"; exit 1; }
+          test -n "$ALABQRI_RESTORE_D1_ID" || { echo "::error::Add ALABQRI_RESTORE_D1_ID for the disposable D1 database in the separate account"; exit 1; }
+          test -n "$PRIMARY_CLOUDFLARE_ACCOUNT_ID"
+          test "$CLOUDFLARE_ACCOUNT_ID" != "$PRIMARY_CLOUDFLARE_ACCOUNT_ID" || { echo "::error::Restore account must differ from the primary ALABQRI Cloudflare account"; exit 1; }
+
+      - name: Create isolated restore-only Wrangler config
+        shell: bash
+        run: |
+          set -euo pipefail
+          node -e 'const fs=require("node:fs"); const cfg={name:"alabqri-restore-ddl-rehearsal",compatibility_date:"2026-12-09",account_id:process.env.CLOUDFLARE_ACCOUNT_ID,d1_databases:[{binding:"DB",database_name:"alabqri-preview-restore-test",database_id:process.env.ALABQRI_RESTORE_D1_ID}]}; fs.writeFileSync("/tmp/alabqri-restore-wrangler.jsonc",JSON.stringify(cfg,null,2));'
+
+      - name: Run fresh read-only preflight on the exact isolated target
+        shell: bash
+        run: |
+          set -euo pipefail
+          SQL="$(cat scripts/database/preflight-preview-reconciliation.sql)"
+          npx --yes wrangler@4.170.0 d1 execute alabqri-preview-restore-test --remote --config /tmp/alabqri-restore-wrangler.jsonc --command="$SQL"
+
+      - name: Enforce restore snapshot and staging safety gates
+        shell: bash
+        run: |
+          set -euo pipefail
+          npx --yes wrangler@4.170.0 d1 execute alabqri-preview-restore-test --remote --config /tmp/alabqri-restore-wrangler.jsonc --command="SELECT CASE WHEN (SELECT COUNT(*) FROM articles)=32 AND (SELECT COUNT(*) FROM library_sections)=7 AND (SELECT COUNT(*) FROM library_specialties)=14 AND (SELECT COUNT(*) FROM library_content_types)=6 AND (SELECT COUNT(*) FROM library_article_classification)=5 AND (SELECT COUNT(*) FROM d1_migrations)=0 AND NOT EXISTS (SELECT 1 FROM library_sections WHERE sort_order BETWEEN -1000008 AND -1000001) AND NOT EXISTS (SELECT 1 FROM library_sections WHERE id='seerah-history') AND NOT EXISTS (SELECT 1 FROM sqlite_master WHERE name IN ('article_publish_operations','idx_article_publish_operations_created','article_publish_update_targets','trg_article_publish_update_target_guard')) AND (SELECT COUNT(*) FROM pragma_foreign_key_check)=0 THEN 'PREFLIGHT_OK' ELSE abs(-9223372036854775808) END AS safety_gate;"
+
+      - name: Align approved eight-section taxonomy on isolated restore only
+        shell: bash
+        run: |
+          set -euo pipefail
+          SQL="$(cat migrations/0007_library_eight_sections_alignment.sql)"
+          npx --yes wrangler@4.170.0 d1 execute alabqri-preview-restore-test --remote --config /tmp/alabqri-restore-wrangler.jsonc --command="$SQL"
+
+      - name: Apply publisher-object DDL to isolated restore only
+        shell: bash
+        run: |
+          set -euo pipefail
+          SQL="$(cat scripts/database/preview-reconcile-publisher-objects.sql)"
+          npx --yes wrangler@4.170.0 d1 execute alabqri-preview-restore-test --remote --config /tmp/alabqri-restore-wrangler.jsonc --command="$SQL"
+
+      - name: Run read-only reconciliation postflight
+        shell: bash
+        run: |
+          set -euo pipefail
+          SQL="$(cat scripts/database/postflight-preview-reconciliation.sql)"
+          npx --yes wrangler@4.170.0 d1 execute alabqri-preview-restore-test --remote --config /tmp/alabqri-restore-wrangler.jsonc --command="$SQL"
+
+      - name: Verify SQLite and foreign-key integrity
+        shell: bash
+        run: |
+          set -euo pipefail
+          npx --yes wrangler@4.170.0 d1 execute alabqri-preview-restore-test --remote --config /tmp/alabqri-restore-wrangler.jsonc --command="PRAGMA quick_check; PRAGMA foreign_key_check;"
