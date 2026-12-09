@@ -81,7 +81,7 @@ After the isolated preflight and automated safety gate pass, the only permitted 
 2. `preview-reconcile-publisher-objects.sql` — creates the publisher operation and update-target tables, index, and corrected guard trigger. It must not alter article rows or audit history.
 3. `postflight-preview-reconciliation.sql` — read-only verification. Its expected object checks include the eight-section contract, foreign-key definition, and trigger's operation-existence guard.
 
-The GitHub Actions workflow `ALABQRI isolated restore D1 DDL rehearsal` runs on relevant updates to this reconciliation branch (and remains manually dispatchable). It binds Wrangler to the fixed restore-test UUID, runs the read-only preflight, enforces the recorded counts/empty migration ledger/no staging collisions/no pre-existing publisher objects/no foreign-key errors, then runs steps 1–3 and the final quick/foreign-key checks. It requires the dedicated `ALABQRI_D1_RESTORE_EDIT_TOKEN` secret. If that secret is absent or any gate differs, the workflow stops before DDL. Do not run either write script on `alabqri-db-preview-test` or Production.
+The GitHub Actions workflow `ALABQRI isolated restore D1 DDL rehearsal` is manual-dispatch only. It binds Wrangler to the fixed restore-test UUID, runs the read-only preflight, enforces the recorded counts/empty migration ledger/no staging collisions/no pre-existing publisher objects/no foreign-key errors, then runs steps 1–3 and the final quick/foreign-key checks. It requires the dedicated `ALABQRI_D1_RESTORE_EDIT_TOKEN` secret. If that secret is absent or any gate differs, the workflow stops before DDL. Do not run either write script on `alabqri-db-preview-test` or Production.
 
 ## Postflight acceptance criteria
 
@@ -127,7 +127,7 @@ Production D1, Pages production, DNS, secrets, KV, and primary hosting configura
 - Full `integrity_check`: unavailable; service returned SQLITE_AUTH.
 - Corrected publisher DDL/schema definitions: prepared, not executed.
 - Eight-section alignment migration: reviewed, not executed.
-- Isolated DDL test: workflow hardened for automatic gated execution on relevant reconciliation-branch updates, with exact-target read-only preflight and automated snapshot/staging gates; actual result pending the GitHub Actions run and availability of the dedicated restore-edit secret.
+- Isolated DDL test: workflow hardened with exact-target read-only preflight and automated snapshot/staging gates; its first execution stopped safely because the dedicated `ALABQRI_D1_RESTORE_EDIT_TOKEN` secret is absent.
 - Preview DDL: not executed.
 - Migration-ledger reconciliation: intentionally unresolved pending a safe repository-wide strategy.
 - Production changes: none.
@@ -153,5 +153,5 @@ These are diagnostic result sets: an empty error result is the expected outcome.
   - Safe CI (no deployment): success.
 - These checks validate repository code and contracts only. They do not apply migrations or modify any D1 database.
 - Migration `0007` remains unapplied outside the disposable restore database. The DDL rehearsal workflow now runs a fresh preflight and an automated fail-closed gate before applying `0007` and the publisher-object SQL to the fixed restore-test UUID only.
-- The DDL workflow is configured to start from the reconciliation-branch workflow update; its run result determines whether the isolated restore DDL proceeds. No Preview or Production write is permitted.
+- The DDL workflow was attempted once and stopped at its credential guard: `CLOUDFLARE_API_TOKEN` (mapped to `ALABQRI_D1_RESTORE_EDIT_TOKEN`) was empty. All subsequent DDL steps were skipped; no isolated restore DDL, Preview write, or Production write occurred. The workflow remains manual-only to prevent an unattended write when the secret is later added.
 - Production and Preview remain unchanged.
