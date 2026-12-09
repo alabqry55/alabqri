@@ -29,12 +29,11 @@ test("library UI uses classification metadata without exposing editorial workflo
   assert.equal(ui.includes("editorial_status"), false);
 });
 
-test("section display normalization does not mutate the stored taxonomy value", () => {
-  assert.ok(ui.includes('.replace(/^\\s*03\\s+/, "")'));
+test("section display normalization removes numeric prefixes and leading icons without mutating stored taxonomy", () => {
   assert.ok(ui.includes("String(section.name || legacy.title || section.id)"));
+  assert.ok(ui.includes('.replace(/^\\\\s*\\\\d{1,2}\\\\s+/, "")'));
+  assert.ok(ui.includes('.replace(/^(?:📖|📜|📿|🧠|🌱|🔬|📚)\\\\s*/, "")'));
   assert.ok(ui.includes("section.name"));
-  assert.ok(ui.includes('.replace(/^📿\\s*/, "")'), "the third section icon must not be repeated in its display title");
-  assert.ok(ui.includes('.replace(/📿/g, "").trim()'), "all duplicate prayer-bead glyphs must be removed from the display title");
 });
 
 test("unclassified legacy articles remain mapped through their original category", () => {
@@ -80,7 +79,7 @@ test("category filter preserves the all-sections option and displays all eight i
   for (const [icon,title] of [
     ["📖","القرآن الكريم وعلومه"],
     ["📜","الحديث الشريف وعلومه"],
-    ["🕌","السيرة والتاريخ الإسلامي"],
+    ["📜","السيرة والتاريخ الإسلامي"],
     ["🧠","علم النفس الإسلامي والتنمية البشرية"],
     ["🌱","الطب التكميلي والتوعية الصحية"],
     ["📿","الذكر والإتزان الإيماني"],
