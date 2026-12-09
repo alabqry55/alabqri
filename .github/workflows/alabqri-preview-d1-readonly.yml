@@ -2,12 +2,6 @@ name: ALABQRI Preview D1 read-only audit
 
 on:
   workflow_dispatch:
-  pull_request:
-    branches:
-      - fix/alabqri-approved-eight-section-order-20261208
-    paths:
-      - ".github/workflows/alabqri-preview-d1-readonly.yml"
-      - "scripts/database/preflight-preview-reconciliation.sql"
 
 permissions:
   contents: read
@@ -41,10 +35,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          node -e 'const fs=require("node:fs"); const cfg={name:"alabqri-preview-readonly-audit",main:"src/index.js",compatibility_date:"2026-12-09",account_id:process.env.CLOUDFLARE_ACCOUNT_ID,d1_databases:[{binding:"DB",database_name:"alabqri-db-preview-test",database_id:process.env.ALABQRI_PREVIEW_D1_ID}]}; fs.writeFileSync("/tmp/alabqri-preview-wrangler.jsonc",JSON.stringify(cfg,null,2));'
+          node -e 'const fs=require("node:fs"); const cfg={name:"alabqri-preview-readonly-audit",compatibility_date:"2026-12-09",account_id:process.env.CLOUDFLARE_ACCOUNT_ID,d1_databases:[{binding:"DB",database_name:"alabqri-db-preview-test",database_id:process.env.ALABQRI_PREVIEW_D1_ID}]}; fs.writeFileSync("/tmp/alabqri-preview-wrangler.jsonc",JSON.stringify(cfg,null,2));'
 
-      - name: Verify the exact Preview database (read only)
+      - name: Verify Preview data (SELECT only)
         shell: bash
         run: |
           set -euo pipefail
-          npx --yes wrangler@4.170.0 d1 execute alabqri-db-preview-test --remote --config /tmp/alabqri-preview-wrangler.jsonc --command="SELECT 'TARGET_DATABASE' AS check_name, name FROM sqlite_master WHERE type='table' AND name='articles'; SELECT 'ARTICLES' AS check_name, COUNT(*) AS total FROM articles; SELECT 'SECTIONS' AS check_name, COUNT(*) AS total FROM library_sections; SELECT 'SPECIALTIES' AS check_name, COUNT(*) AS total FROM library_specialties; SELECT 'CONTENT_TYPES' AS check_name, COUNT(*) AS total FROM library_content_types; SELECT 'CLASSIFICATIONS' AS check_name, COUNT(*) AS total FROM library_article_classification; SELECT 'MIGRATION_LEDGER' AS check_name, COUNT(*) AS total FROM d1_migrations; SELECT id,name,sort_order FROM library_sections ORDER BY sort_order;"
+          npx --yes wrangler@4.170.0 d1 execute alabqri-db-preview-test --remote --config /tmp/alabqri-preview-wrangler.jsonc --command="SELECT 'ARTICLES' AS check_name, COUNT(*) AS total FROM articles; SELECT 'SECTIONS' AS check_name, COUNT(*) AS total FROM library_sections; SELECT 'SPECIALTIES' AS check_name, COUNT(*) AS total FROM library_specialties; SELECT 'CONTENT_TYPES' AS check_name, COUNT(*) AS total FROM library_content_types; SELECT 'CLASSIFICATIONS' AS check_name, COUNT(*) AS total FROM library_article_classification; SELECT 'MIGRATION_LEDGER' AS check_name, COUNT(*) AS total FROM d1_migrations; SELECT id,name,sort_order FROM library_sections ORDER BY sort_order;"
