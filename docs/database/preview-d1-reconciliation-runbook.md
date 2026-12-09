@@ -131,3 +131,15 @@ Production D1, Pages production, DNS, secrets, KV, and primary hosting configura
 - Preview DDL: not executed.
 - Migration-ledger reconciliation: intentionally unresolved pending a safe repository-wide strategy.
 - Production changes: none.
+
+## Verification update — 2026-12-09
+
+- The approved Seerah section label is `📜 السيرة والتاريخ الإسلامي` (not the prior `🕌` variant).
+- The label is aligned in migration `0007_library_eight_sections_alignment.sql`, the legacy category selector in `index.html`, and `tests/security/library-eight-sections-contract.test.mjs`.
+- Pull request CI for head commit `a7ea91271dd0fb22df06a09acb88308c66bf349c` completed successfully:
+  - Security and regression suite: success.
+  - Owner session and API authorization checks: success.
+  - Safe CI (no deployment): success.
+- These checks validate repository code and contracts only. They do not apply migrations or modify any D1 database.
+- Migration `0007` remains unapplied. Before any D1 execution, rerun the read-only preflight against the exact isolated restore target and verify that staging sort values `-1000001` through `-1000008` do not collide with unrelated rows.
+- Production and Preview remain unchanged by this verification update.
