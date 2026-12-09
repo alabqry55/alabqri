@@ -75,13 +75,13 @@ If any condition differs, stop. Do not redirect the command to Preview or Produc
 
 ## Controlled DDL test — isolated restore database only
 
-After the isolated preflight passes, the only permitted DDL target for this test is `alabqri-preview-restore-test`:
+After the isolated preflight and automated safety gate pass, the only permitted write target for this rehearsal is `alabqri-preview-restore-test`:
 
-1. `preview-reconcile-publisher-objects.sql` — creates the publisher operation and update-target tables, index, and corrected guard trigger. It must not alter article rows or audit history.
-2. `0007_library_eight_sections_alignment.sql` — only if separately approved for the isolated restore database, aligns the eight approved section names and order. It does not rewrite articles, classifications, specialties, or content types. It uses temporary negative sort values; staging-range collision checks are mandatory.
-3. `postflight-preview-reconciliation.sql` — read-only verification. Its expected object checks must include the foreign-key definition and the trigger's operation-existence guard.
+1. `0007_library_eight_sections_alignment.sql` — aligns the approved eight section names and order. It uses temporary negative sort values; the workflow blocks execution unless the restore snapshot is still at the expected seven-section state and the staging range is clear. It does not rewrite articles, classifications, specialties, or content types.
+2. `preview-reconcile-publisher-objects.sql` — creates the publisher operation and update-target tables, index, and corrected guard trigger. It must not alter article rows or audit history.
+3. `postflight-preview-reconciliation.sql` — read-only verification. Its expected object checks include the eight-section contract, foreign-key definition, and trigger's operation-existence guard.
 
-Do not run either DDL script on `alabqri-db-preview-test` or Production as part of this test. The user's prior authorization is limited to the isolated restore-test database after safety checks; it does not authorize Preview or Production writes.
+The manual GitHub Actions workflow `ALABQRI isolated restore D1 DDL rehearsal` is configured to bind Wrangler to the fixed restore-test UUID, run the read-only preflight, enforce the recorded counts/empty migration ledger/no staging collisions/no pre-existing publisher objects/no foreign-key errors, then run steps 1–3 and the final quick/foreign-key checks. It requires the dedicated `ALABQRI_D1_RESTORE_EDIT_TOKEN` secret. Do not run either write script on `alabqri-db-preview-test` or Production.
 
 ## Postflight acceptance criteria
 
@@ -127,7 +127,7 @@ Production D1, Pages production, DNS, secrets, KV, and primary hosting configura
 - Full `integrity_check`: unavailable; service returned SQLITE_AUTH.
 - Corrected publisher DDL/schema definitions: prepared, not executed.
 - Eight-section alignment migration: reviewed, not executed.
-- Isolated DDL test: pending fresh preflight and execution.
+- Isolated DDL test: workflow hardened with an exact-target read-only preflight and automated snapshot/staging gates; execution still pending manual workflow dispatch and the dedicated restore-edit secret.
 - Preview DDL: not executed.
 - Migration-ledger reconciliation: intentionally unresolved pending a safe repository-wide strategy.
 - Production changes: none.
@@ -152,5 +152,6 @@ These are diagnostic result sets: an empty error result is the expected outcome.
   - Owner session and API authorization checks: success.
   - Safe CI (no deployment): success.
 - These checks validate repository code and contracts only. They do not apply migrations or modify any D1 database.
-- Migration `0007` remains unapplied. Before any D1 execution, rerun the read-only preflight against the exact isolated restore target and verify that staging sort values `-1000001` through `-1000008` do not collide with unrelated rows.
-- Production and Preview remain unchanged by this verification update.
+- Migration `0007` remains unapplied outside the disposable restore database. The DDL rehearsal workflow now runs a fresh preflight and an automated fail-closed gate before applying `0007` and the publisher-object SQL to the fixed restore-test UUID only.
+- The DDL workflow has not yet been dispatched; no D1 write was performed by this workflow hardening commit.
+- Production and Preview remain unchanged.
