@@ -20,8 +20,10 @@ jobs:
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       ALABQRI_RESTORE_D1_ID: a899cb2d-903c-4ec0-a0d0-559a700f6738
     steps:
-      - name: Check out reconciliation branch
+      - name: Check out reconciliation branch containing the reviewed DDL and SQL scripts
         uses: actions/checkout@v4
+        with:
+          ref: audit/preview-reconciliation-preflight-20261209
 
       - name: Enforce isolated target identity and dedicated edit token
         shell: bash
