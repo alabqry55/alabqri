@@ -142,7 +142,7 @@ h1{font-size:clamp(1.45rem,3vw,2.2rem);line-height:1.65;margin:.2rem 0 .6rem;col
 .back{display:inline-block;margin-top:1.3rem;padding:.65rem 1rem;border:2px solid #2563eb;border-radius:10px;color:#173b2d;text-decoration:none;font-weight:700}
 footer{text-align:center;color:#64748b;font-size:.9rem;padding:1rem}
 </style></head><body>
-<header class="site-head"><a href="/">🎓 منصة العبقري للتدريب والإستشارات</a><div>🌿 الطب التكميلي والتنمية البشرية</div></header>
+<header class="site-head"><a href="/">🎓 منصة العبقري للتدريب والإستشارات</a><div>🌿 التنمية البشرية والطب التكميلي</div></header>
 <main class="wrap"><article><h1>${esc(publicTitle)}</h1>
 <p class="meta">${esc(article.category || "مكتبة وأبحاث العبقري")}${article.date?" • "+esc(article.date):""}</p>
 ${publicExcerpt?`<div class="excerpt">${esc(publicExcerpt)}</div>`:""}
