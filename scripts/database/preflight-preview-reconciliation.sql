@@ -1,9 +1,9 @@
 -- ALABQRI Preview reconciliation preflight — READ ONLY
--- Target: alabqri-db-preview-test only.
--- Run with: npx wrangler d1 execute alabqri-db-preview-test --remote --config wrangler.d1-preview.jsonc --file=scripts/database/preflight-preview-reconciliation.sql
+-- Target for this rehearsal: disposable alabqri-preview-restore-test only.
+-- Run only through the isolated restore workflow; never point this at Preview or Production.
 -- No DDL/DML. Do not use migrations apply as part of this preflight.
 
-SELECT 'EXPECTED_DATABASE' AS section, 'alabqri-db-preview-test' AS database_name;
+SELECT 'EXPECTED_DATABASE' AS section, 'alabqri-preview-restore-test' AS database_name;
 
 -- Inspect the migration ledger schema first; avoid assuming Wrangler-version-specific column names.
 PRAGMA table_info(d1_migrations);
