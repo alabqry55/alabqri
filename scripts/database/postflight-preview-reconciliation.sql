@@ -1,5 +1,6 @@
--- ALABQRI Preview reconciliation postflight — READ ONLY.
--- Run after the controlled publisher DDL and eight-section alignment scripts.
+-- ALABQRI reconciliation postflight — READ ONLY.
+-- Intended for the isolated restore-test database first.
+-- Do not infer execution permission for Preview or Production from this script.
 
 SELECT 'MIGRATION_LEDGER_SCHEMA' AS section, * FROM pragma_table_info('d1_migrations');
 SELECT 'MIGRATION_LEDGER_ROWS' AS section, * FROM d1_migrations;
@@ -16,6 +17,22 @@ WHERE name IN (
 )
 ORDER BY type, name;
 
+-- Must show operation_id -> article_publish_operations.request_id.
+SELECT 'UPDATE_TARGET_FOREIGN_KEYS' AS section, *
+FROM pragma_foreign_key_list('article_publish_update_targets');
+
+-- Must return no rows: every retained target must reference a real operation.
+SELECT 'ORPHAN_OPERATION_TARGETS' AS section, t.operation_id, t.article_id
+FROM article_publish_update_targets t
+LEFT JOIN article_publish_operations o ON o.request_id = t.operation_id
+WHERE o.request_id IS NULL;
+
+-- Inspect trigger SQL; verify it guards both operation existence and article version.
+SELECT 'UPDATE_TARGET_GUARD_SQL' AS section, sql
+FROM sqlite_master
+WHERE type = 'trigger'
+  AND name = 'trg_article_publish_update_target_guard';
+
 SELECT 'SECTIONS' AS section, id, name, sort_order, active
 FROM library_sections
 ORDER BY sort_order, id;
@@ -29,6 +46,7 @@ UNION ALL SELECT 'COUNTS', 'audit', COUNT(*) FROM article_admin_audit;
 SELECT 'MISSING_PUBLISHER_OBJECTS' AS section, expected.name
 FROM (
   SELECT 'article_publish_operations' AS name
+  UNION ALL SELECT 'idx_article_publish_operations_created'
   UNION ALL SELECT 'article_publish_update_targets'
   UNION ALL SELECT 'trg_article_publish_update_target_guard'
 ) expected
