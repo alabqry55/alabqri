@@ -2,16 +2,6 @@ name: ALABQRI isolated ten-section restore rehearsal
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - fix/eight-section-migration-contract-20261210
-    paths:
-      - '.github/workflows/alabqri-restore-d1-ddl-test.yml'
-      - 'migrations/0007_library_eight_sections_alignment.sql'
-      - 'migrations/0008_library_ten_sections_extension.sql'
-      - 'migrations/0009_library_initial_article_section_mapping.sql'
-      - 'migrations/0010_article_37_critical_thinking_section_review.sql'
-      - 'migrations/verification/**'
 
 permissions:
   contents: read
@@ -22,7 +12,7 @@ concurrency:
 
 jobs:
   isolated-ten-section-rehearsal:
-    name: Apply and verify migrations on disposable restore D1 only
+    name: Apply and verify migrations on the dedicated restore D1 only
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
@@ -32,10 +22,10 @@ jobs:
       ALABQRI_PREVIEW_D1_ID: 2ca83444-b79b-4b71-89a6-4dc9d16cf23e
       ALABQRI_PRODUCTION_D1_ID: ec89342f-1553-48e8-969e-07dc0b86b2a7
     steps:
-      - name: Check out the reviewed taxonomy branch
+      - name: Check out the exact dispatched commit
         uses: actions/checkout@v4
         with:
-          ref: fix/eight-section-migration-contract-20261210
+          ref: ${{ github.sha }}
 
       - name: Enforce disposable restore target identity
         shell: bash
@@ -43,9 +33,9 @@ jobs:
           set -euo pipefail
           test -n "$CLOUDFLARE_API_TOKEN" || { echo "::error::Missing dedicated ALABQRI_D1_RESTORE_EDIT_TOKEN"; exit 1; }
           test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "::error::Missing CLOUDFLARE_ACCOUNT_ID"; exit 1; }
-          test "$ALABQRI_RESTORE_D1_ID" = "a899cb2d-903c-4ec0-a0d0-559a700f6738"
-          test "$ALABQRI_RESTORE_D1_ID" != "$ALABQRI_PREVIEW_D1_ID"
-          test "$ALABQRI_RESTORE_D1_ID" != "$ALABQRI_PRODUCTION_D1_ID"
+          test "$ALABQRI_RESTORE_D1_ID" = "a899cb2d-903c-4ec0-a0d0-559a700f6738" || { echo "::error::Unexpected restore D1 ID"; exit 1; }
+          test "$ALABQRI_RESTORE_D1_ID" != "$ALABQRI_PREVIEW_D1_ID" || { echo "::error::Refusing to target Preview D1"; exit 1; }
+          test "$ALABQRI_RESTORE_D1_ID" != "$ALABQRI_PRODUCTION_D1_ID" || { echo "::error::Refusing to target Production D1"; exit 1; }
 
       - name: Create restore-only Wrangler configuration
         shell: bash
@@ -53,11 +43,20 @@ jobs:
           set -euo pipefail
           node -e 'const fs=require("node:fs"); const cfg={name:"alabqri-ten-section-restore-rehearsal",compatibility_date:"2026-12-09",account_id:process.env.CLOUDFLARE_ACCOUNT_ID,d1_databases:[{binding:"DB",database_name:"alabqri-preview-restore-test",database_id:process.env.ALABQRI_RESTORE_D1_ID}]}; fs.writeFileSync("/tmp/alabqri-restore-wrangler.jsonc",JSON.stringify(cfg,null,2));'
 
-      - name: Read-only snapshot preflight and safety gate
+      - name: Read-only snapshot preflight
         shell: bash
         run: |
           set -euo pipefail
-          npx --yes wrangler@4.170.0 d1 execute alabqri-preview-restore-test --remote --config /tmp/alabqri-restore-wrangler.jsonc --command="SELECT (SELECT COUNT(*) FROM articles) AS articles,(SELECT COUNT(*) FROM library_sections) AS sections,(SELECT COUNT(*) FROM library_specialties) AS specialties,(SELECT COUNT(*) FROM library_content_types) AS content_types,(SELECT COUNT(*) FROM library_article_classification) AS classifications,(SELECT COUNT(*) FROM d1_migrations) AS migration_ledger,(SELECT COUNT(*) FROM pragma_foreign_key_check) AS foreign_key_violations; SELECT id,name,sort_order,active FROM library_sections ORDER BY sort_order; SELECT CASE WHEN (SELECT COUNT(*) FROM articles)=32 AND (SELECT COUNT(*) FROM library_sections)=7 AND (SELECT COUNT(*) FROM library_specialties)=14 AND (SELECT COUNT(*) FROM library_content_types)=6 AND (SELECT COUNT(*) FROM library_article_classification)=5 AND (SELECT COUNT(*) FROM d1_migrations)=0 AND (SELECT COUNT(*) FROM pragma_foreign_key_check)=0 AND NOT EXISTS (SELECT 1 FROM library_sections WHERE id IN ('aqeedah-fiqh','family-education')) AND NOT EXISTS (SELECT 1 FROM library_sections WHERE sort_order BETWEEN -1000010 AND -100001) THEN 'RESTORE_PREFLIGHT_OK' ELSE 1/0 END AS safety_gate;"
+          npx --yes wrangler@4.170.0 d1 execute alabqri-preview-restore-test --remote --config /tmp/alabqri-restore-wrangler.jsonc --command="SELECT (SELECT COUNT(*) FROM articles) AS articles,(SELECT COUNT(*) FROM library_sections) AS sections,(SELECT COUNT(*) FROM library_specialties) AS specialties,(SELECT COUNT(*) FROM library_content_types) AS content_types,(SELECT COUNT(*) FROM library_article_classification) AS classifications,(SELECT COUNT(*) FROM d1_migrations) AS migration_ledger,(SELECT COUNT(*) FROM pragma_foreign_key_check) AS foreign_key_violations; SELECT id,name,sort_order,active FROM library_sections ORDER BY sort_order;"
+
+      - name: Enforce exact seven-section legacy baseline before any write
+        shell: bash
+        run: |
+          set -euo pipefail
+          OUTPUT="$(npx --yes wrangler@4.170.0 d1 execute alabqri-preview-restore-test --remote --config /tmp/alabqri-restore-wrangler.jsonc --command="SELECT CASE WHEN (SELECT COUNT(*) FROM articles)=32 AND (SELECT COUNT(*) FROM library_sections)=7 AND (SELECT COUNT(*) FROM library_specialties)=14 AND (SELECT COUNT(*) FROM library_content_types)=6 AND (SELECT COUNT(*) FROM library_article_classification)=5 AND (SELECT COUNT(*) FROM d1_migrations)=0 AND NOT EXISTS (SELECT 1 FROM library_sections WHERE id IN ('aqeedah-fiqh','family-education')) AND NOT EXISTS (SELECT 1 FROM library_sections WHERE sort_order BETWEEN -1000010 AND -1000001) AND (SELECT COUNT(*) FROM pragma_foreign_key_check)=0 THEN 'RESTORE_PREFLIGHT_OK' ELSE 'RESTORE_PREFLIGHT_FAILED' END AS safety_gate;")
+          printf '%s\n' "$OUTPUT"
+          grep -q 'RESTORE_PREFLIGHT_OK' <<< "$OUTPUT"
+          ! grep -q 'RESTORE_PREFLIGHT_FAILED' <<< "$OUTPUT"
 
       - name: Apply approved eight-section foundation alignment
         shell: bash
@@ -91,4 +90,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          npx --yes wrangler@4.170.0 d1 execute alabqri-preview-restore-test --remote --config /tmp/alabqri-restore-wrangler.jsonc --command="SELECT CASE WHEN (SELECT COUNT(*) FROM articles)=32 AND (SELECT COUNT(*) FROM library_sections WHERE active=1)=10 AND (SELECT COUNT(DISTINCT sort_order) FROM library_sections WHERE active=1)=10 AND (SELECT COUNT(*) FROM library_article_classification)=31 AND (SELECT COUNT(*) FROM library_article_classification WHERE article_id BETWEEN 'alabqri-article-25' AND 'alabqri-article-50' AND editorial_status='pending_review')=26 AND (SELECT COUNT(*) FROM library_article_classification WHERE article_id='alabqri-article-37' AND primary_section_id='knowledge-thought' AND content_type_id='article' AND editorial_status='pending_review')=1 AND (SELECT COUNT(*) FROM pragma_foreign_key_check)=0 THEN 'TEN_SECTION_REHEARSAL_OK' ELSE abs(-9223372036854775808) END AS postflight_gate; SELECT id,name,sort_order,active FROM library_sections ORDER BY sort_order; SELECT a.id,a.title,c.primary_section_id,c.content_type_id,c.editorial_status FROM articles a LEFT JOIN library_article_classification c ON c.article_id=a.id WHERE a.id BETWEEN 'alabqri-article-25' AND 'alabqri-article-50' ORDER BY a.id; SELECT a.id,a.title FROM articles a LEFT JOIN library_article_classification c ON c.article_id=a.id WHERE c.article_id IS NULL ORDER BY a.id; PRAGMA quick_check; PRAGMA foreign_key_check;"
+          OUTPUT="$(npx --yes wrangler@4.170.0 d1 execute alabqri-preview-restore-test --remote --config /tmp/alabqri-restore-wrangler.jsonc --command="SELECT CASE WHEN (SELECT COUNT(*) FROM articles)=32 AND (SELECT COUNT(*) FROM library_sections WHERE active=1)=10 AND (SELECT COUNT(DISTINCT sort_order) FROM library_sections WHERE active=1)=10 AND (SELECT COUNT(*) FROM library_article_classification)=31 AND (SELECT COUNT(*) FROM library_article_classification WHERE article_id BETWEEN 'alabqri-article-25' AND 'alabqri-article-50' AND editorial_status='pending_review')=26 AND (SELECT COUNT(*) FROM library_article_classification WHERE article_id='alabqri-article-37' AND primary_section_id='knowledge-thought' AND content_type_id='article' AND editorial_status='pending_review')=1 AND (SELECT COUNT(*) FROM pragma_foreign_key_check)=0 THEN 'TEN_SECTION_REHEARSAL_OK' ELSE 'TEN_SECTION_REHEARSAL_FAILED' END AS postflight_gate; PRAGMA quick_check; PRAGMA foreign_key_check;")
+          printf '%s\n' "$OUTPUT"
+          grep -q 'TEN_SECTION_REHEARSAL_OK' <<< "$OUTPUT"
+          ! grep -q 'TEN_SECTION_REHEARSAL_FAILED' <<< "$OUTPUT"
+          grep -Eq '(^|[[:space:]│])ok([[:space:]│]|$)' <<< "$OUTPUT"
