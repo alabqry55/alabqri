@@ -111,6 +111,7 @@ export async function onRequest({ request, env }) {
       ).bind(id,title,author,publisher,description,categoryId,publicationYear,pageCount,language,accessLevel,oldStatus,rightsStatus,rightsNote,OWNER),
       env.DB.prepare("INSERT INTO library_book_audit(actor,action,book_id,details) VALUES(?1,?2,?3,?4)").bind(OWNER,existing ? "update" : "create",id,"status="+oldStatus+"; rights="+rightsStatus+"; access="+accessLevel)
     ];
+    try {
     for (const upload of uploads) {
       await env.BOOK_FILES.put(upload.key,upload.checked.bytes,{httpMetadata:{contentType:upload.checked.mime,cacheControl:"private, no-store"}});
       statements.push(env.DB.prepare(
@@ -118,7 +119,6 @@ export async function onRequest({ request, env }) {
         "ON CONFLICT(book_id,kind) DO UPDATE SET id=excluded.id,r2_key=excluded.r2_key,mime_type=excluded.mime_type,size_bytes=excluded.size_bytes,sha256=excluded.sha256,original_filename=excluded.original_filename,created_at=CURRENT_TIMESTAMP"
       ).bind(crypto.randomUUID(),id,upload.kind,upload.key,upload.checked.mime,upload.file.size,upload.checked.sha256,cleanName(upload.file.name)));
     }
-    try {
       await env.DB.batch(statements);
     } catch (error) {
       await Promise.all(uploads.map(upload => env.BOOK_FILES.delete(upload.key).catch(() => null)));
