@@ -2,6 +2,9 @@ name: ALABQRI Preview D1 read-only audit
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - fix/eight-section-migration-contract-20261210
   pull_request:
     branches:
       - fix/eight-section-migration-contract-20261210
