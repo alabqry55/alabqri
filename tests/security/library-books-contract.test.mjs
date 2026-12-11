@@ -33,7 +33,7 @@ test("public listing exposes only published public books with cleared rights", (
 test("book file route hides restricted files and serves R2 objects without exposing keys", () => {
   assert.ok(fileApi.includes("readOwnerSession"));
   assert.ok(fileApi.includes("env.BOOK_FILES.get(file.r2_key)"));
-  assert.ok(fileApi.includes("if (!isPublic && owner?.login !== 'alabqry55')"));
+  assert.ok(fileApi.includes('if (!isPublic && owner?.login !== "alabqry55")'));
   assert.equal(fileApi.includes("r2_key:"), false);
 });
 
