@@ -9501,6 +9501,61 @@ html body footer.abq-footer-unified-frame > .container{
 }
 </style>
 <link rel="stylesheet" href="/assets/tasbih-library.css">
+
+<!-- ALABQRI MOBILE PARITY PATCH — preserve desktop content on phone; adapt layout only -->
+<style id="alabqri-mobile-content-parity-20261211">
+@media (max-width: 767px) {
+  /* Keep the same hero media shown on desktop; stack it responsively instead of hiding it. */
+  #home .hero-main-images.w-25.h-25 {
+    display:flex !important;
+    flex-direction:column !important;
+    align-items:center !important;
+    justify-content:center !important;
+    gap:.75rem !important;
+    width:100% !important;
+    max-width:100% !important;
+    height:auto !important;
+    min-height:0 !important;
+    margin-inline:auto !important;
+    overflow:visible !important;
+  }
+  #home .hero-main-images.w-25.h-25 img {
+    display:block !important;
+    width:100% !important;
+    height:auto !important;
+    max-width:100% !important;
+    object-fit:contain !important;
+  }
+
+  /* Restore the complete hero statement that was hidden on small screens. */
+  #home .hero-bg strong.hidden.md\\:block {
+    display:block !important;
+    width:100% !important;
+    max-width:100% !important;
+    white-space:normal !important;
+    overflow-wrap:anywhere !important;
+    line-height:1.8 !important;
+  }
+
+  /* Preserve all content while preventing accidental horizontal clipping. */
+  #home, #home .hero-bg, #home section, #home article,
+  .tab-content, .tab-content > section {
+    min-width:0 !important;
+    max-width:100% !important;
+    box-sizing:border-box !important;
+  }
+  #home img, .tab-content img {
+    max-width:100%;
+    height:auto;
+  }
+  #home .grid, .tab-content .grid {
+    min-width:0;
+  }
+  #home :where(h1,h2,h3,h4,p,a,button,span) {
+    overflow-wrap:anywhere;
+  }
+}
+</style>
 </head>
 <body class="min-h-screen flex flex-col">
 
