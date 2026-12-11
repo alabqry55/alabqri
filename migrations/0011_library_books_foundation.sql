@@ -44,7 +44,7 @@ CREATE TABLE IF NOT EXISTS library_books (
 CREATE INDEX IF NOT EXISTS idx_library_books_public
   ON library_books(status,access_level,category_id,updated_at DESC);
 CREATE INDEX IF NOT EXISTS idx_library_books_category
-  ON library_books(category_id,sort_order_placeholder);
+  ON library_books(category_id,updated_at DESC);
 
 CREATE TABLE IF NOT EXISTS library_book_files (
   id TEXT PRIMARY KEY,
