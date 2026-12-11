@@ -2,6 +2,7 @@
 -- Preview-first. Reclassifies only the subject section; preserves content,
 -- legacy category, specialty, content type, publication fields and review state.
 -- Expected precondition: migration 0009 marker and original section are present.
+-- A zero-row UPDATE is a safe no-op; verify the exact target row before proceeding.
 
 PRAGMA foreign_keys = ON;
 
