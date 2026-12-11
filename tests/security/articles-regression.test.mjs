@@ -220,5 +220,5 @@ test("new article library exposes subject sections and client-side search withou
   assert.ok(source.includes('category:"القرآن الكريم وعلومه"'));
   assert.equal(source.includes('comingSoon:true'), false);
   const api = await readFile(new URL("../../functions/api/articles.js", import.meta.url), "utf8");
-  assert.ok(api.includes('const CATEGORIES = new Set(["القرآن الكريم وعلومه","الحديث الشريف وعلومه","التنمية البشرية","الطب التكميلي","الأذكار والاتزان","البحث العلمي","موضوعات معرفية"])'));
+  assert.ok(api.includes('const CATEGORIES = new Set(["القرآن الكريم وعلومه","الحديث الشريف وعلومه","السيرة والتاريخ الإسلامي","العقيدة والفقه والعلوم الشرعية","التنمية البشرية","الطب التكميلي","الأذكار والاتزان","الأسرة والتربية والعلاقات الإنسانية","البحث العلمي","موضوعات معرفية"])'));
 });
