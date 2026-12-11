@@ -15,10 +15,10 @@ export async function onRequest({ request, env }) {
       "SELECT id,name,sort_order FROM library_book_categories WHERE active=1 ORDER BY sort_order,id"
     ).all();
     const books = await env.DB.prepare(
-      "SELECT b.id,b.title,b.author,b.publisher,b.description,b.category_id,b.publication_year,b.page_count,b.language,b.access_level,b.updated_at," +
+      "SELECT b.id,b.title,b.author,b.publisher,b.description,b.category_id,c.name AS category_name,b.publication_year,b.page_count,b.language,b.access_level,b.updated_at," +
       "MAX(CASE WHEN f.kind='cover' THEN 1 ELSE 0 END) AS has_cover," +
       "MAX(CASE WHEN f.kind='pdf' THEN 1 ELSE 0 END) AS has_pdf " +
-      "FROM library_books b LEFT JOIN library_book_files f ON f.book_id=b.id " +
+      "FROM library_books b JOIN library_book_categories c ON c.id=b.category_id LEFT JOIN library_book_files f ON f.book_id=b.id " +
       "WHERE b.status='published' AND b.access_level='public' AND b.rights_status IN ('authorized','public_domain') " +
       "GROUP BY b.id ORDER BY b.updated_at DESC,b.title COLLATE NOCASE"
     ).all();
