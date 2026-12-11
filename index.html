@@ -14559,6 +14559,20 @@ const diplomasData = {
                     'بروتوكولات الاسترخاء البدني الكامل.'
                 ],
                 duration: '30 ساعة تدريبية معتمدة'
+            },
+            'neuro_control': {
+                title: 'دبلومة آليات التحكم النفس عصبي الشاملة ومنظومة الوعي الإنساني',
+                category: 'الدبلومات التخصصية',
+                badge: 'برنامج تطبيقي تأهيلي',
+                code: 'NEURO-10',
+                summary: 'برنامج تدريبي متقدم مدته 60 ساعة، موزع على ثلاثة مستويات، يتناول مبادئ علم النفس العصبي والعلوم السلوكية والتحكم الذاتي والتطبيقات التأهيلية. ولا يُعد بديلاً عن العلاج الطبي العيادي أو ترخيصًا مهنيًا.',
+                topics: [
+                    'المستوى الأول: السيادة العصبية والسلوكية والتحكم في الاندفاع.',
+                    'المستوى الثاني: التوازن الحيوي والسوجوك والتأهيل الانعكاسي.',
+                    'المستوى الثالث: السيادة النفسية وتنظيم السلوك والوعي الاجتماعي.',
+                    'توزيع كل مستوى: 10 ساعات تأصيل نظري، و6 ساعات تطبيقات عملية، وساعتان لمناقشة الحالات، وساعتان للتقييم.'
+                ],
+                duration: '60 ساعة تدريبية (3 مستويات، 20 ساعة لكل مستوى)'
             }
         };
 
@@ -21140,6 +21154,28 @@ load();
 })();
 </script>
 <script src="/assets/tasbih-library.js" defer></script>
+
+<script id="alabqri-diploma-deep-links">
+/* روابط مباشرة تفتح نافذة تفاصيل الدبلومة المحددة */
+(function () {
+  function openLinkedDiploma() {
+    try {
+      var key = new URLSearchParams(window.location.search).get('diploma');
+      var allowed = ['ruqyah','energy','reiki','sujok','self_dev','family','nlp','alternative_med','healing_touch','neuro_control'];
+      if (!key || allowed.indexOf(key) === -1) return;
+      if (typeof window.switchTab === 'function') window.switchTab('doors', true);
+      if (typeof window.openDiplomaModal === 'function') window.openDiplomaModal(key);
+    } catch (error) {
+      console.warn('ALABQRI diploma deep-link could not be opened:', error);
+    }
+  }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', openLinkedDiploma, { once: true });
+  } else {
+    openLinkedDiploma();
+  }
+})();
+</script>
 </body>
 
 <style id="abq-live-heartbeat-subscribers-20261007">
