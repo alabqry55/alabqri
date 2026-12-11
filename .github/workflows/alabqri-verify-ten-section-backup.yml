@@ -1,0 +1,86 @@
+name: ALABQRI verify ten-section restored backup (read-only)
+
+on:
+  workflow_dispatch:
+    inputs:
+      restore_database_name:
+        description: Isolated D1 database name; must begin with alabqri-restore-
+        required: true
+        type: string
+      restore_database_id:
+        description: D1 UUID of the isolated restore target (never Preview or Production)
+        required: true
+        type: string
+      backup_sha256:
+        description: SHA-256 fingerprint of the SQL backup used for this restore (traceability only)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: alabqri-ten-section-backup-readonly-verification
+  cancel-in-progress: false
+
+jobs:
+  verify-restored-backup:
+    name: Read-only verification of the ten-section restored D1
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_D1_READONLY_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      RESTORE_D1_NAME: ${{ inputs.restore_database_name }}
+      RESTORE_D1_ID: ${{ inputs.restore_database_id }}
+      BACKUP_SHA256: ${{ inputs.backup_sha256 }}
+      PREVIEW_D1_ID: 2ca83444-b79b-4b71-89a6-4dc9d16cf23e
+      PRODUCTION_D1_ID: ec89342f-1553-48e8-969e-07dc0b86b2a7
+    steps:
+      - name: Check out dispatched commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+
+      - name: Enforce isolated target and record backup fingerprint
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$CLOUDFLARE_API_TOKEN" || { echo "::error::Missing CLOUDFLARE_D1_READONLY_TOKEN secret"; exit 1; }
+          test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "::error::Missing CLOUDFLARE_ACCOUNT_ID secret"; exit 1; }
+          [[ "$RESTORE_D1_ID" =~ ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$ ]] || { echo "::error::Restore D1 ID must be a canonical UUID"; exit 1; }
+          [[ "$BACKUP_SHA256" =~ ^[0-9a-fA-F]{64}$ ]] || { echo "::error::Backup SHA-256 must contain 64 hex characters"; exit 1; }
+          [[ "$RESTORE_D1_NAME" =~ ^alabqri-restore-[a-z0-9-]+$ ]] || { echo "::error::Only explicitly named alabqri-restore-* databases are allowed"; exit 1; }
+          test "$RESTORE_D1_NAME" != "alabqri-db" || { echo "::error::Production database name is forbidden"; exit 1; }
+          test "$RESTORE_D1_NAME" != "alabqri-db-preview-test" || { echo "::error::Preview database name is forbidden"; exit 1; }
+          test "$RESTORE_D1_ID" != "$PREVIEW_D1_ID" || { echo "::error::Preview database ID is forbidden"; exit 1; }
+          test "$RESTORE_D1_ID" != "$PRODUCTION_D1_ID" || { echo "::error::Production database ID is forbidden"; exit 1; }
+          echo "Backup SHA-256 reference (not independently re-hashed by this workflow): $BACKUP_SHA256" >> "$GITHUB_STEP_SUMMARY"
+          echo "Isolated target: $RESTORE_D1_NAME ($RESTORE_D1_ID)" >> "$GITHUB_STEP_SUMMARY"
+          echo "SQL scope: SELECT and PRAGMA checks only. No restore, migrations, DDL, or data writes." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Verify the supplied D1 ID resolves to the supplied restore name
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/d1/database/$RESTORE_D1_ID" \
+            | node -e 'let raw="";process.stdin.setEncoding("utf8");process.stdin.on("data",c=>raw+=c);process.stdin.on("end",()=>{const body=JSON.parse(raw);if(!body.success||body.result?.name!==process.env.RESTORE_D1_NAME||body.result?.uuid!==process.env.RESTORE_D1_ID){console.error("::error::D1 database ID/name pair does not match Cloudflare metadata");process.exit(1)}console.log("Verified isolated D1 identity: "+body.result.name+" ("+body.result.uuid+")")})'
+
+      - name: Create isolated Wrangler target configuration
+        shell: bash
+        run: |
+          set -euo pipefail
+          node -e 'const fs=require("node:fs"); const cfg={name:"alabqri-ten-section-readonly-verification",compatibility_date:"2026-12-09",account_id:process.env.CLOUDFLARE_ACCOUNT_ID,d1_databases:[{binding:"DB",database_name:process.env.RESTORE_D1_NAME,database_id:process.env.RESTORE_D1_ID}]}; fs.writeFileSync("/tmp/alabqri-readonly-wrangler.jsonc",JSON.stringify(cfg,null,2));'
+
+      - name: Verify restored backup baseline (read-only)
+        shell: bash
+        run: |
+          set -euo pipefail
+          OUTPUT="$(npx --yes wrangler@4.170.0 d1 execute "$RESTORE_D1_NAME" --remote --config /tmp/alabqri-readonly-wrangler.jsonc --command="SELECT CASE WHEN (SELECT COUNT(*) FROM articles)=32 AND (SELECT COUNT(*) FROM library_sections WHERE active=1)=10 AND (SELECT COUNT(*) FROM library_specialties)=14 AND (SELECT COUNT(*) FROM library_content_types)=6 AND (SELECT COUNT(*) FROM library_article_classification)=31 AND (SELECT COUNT(*) FROM library_article_classification WHERE article_id BETWEEN 'alabqri-article-25' AND 'alabqri-article-50')=26 AND (SELECT COUNT(*) FROM library_article_classification WHERE article_id BETWEEN 'alabqri-article-25' AND 'alabqri-article-50' AND editorial_status='pending_review')=26 AND (SELECT COUNT(*) FROM d1_migrations)=0 AND (SELECT COUNT(*) FROM pragma_foreign_key_check)=0 THEN 'TEN_SECTION_BACKUP_BASELINE_OK' ELSE 'TEN_SECTION_BACKUP_BASELINE_FAILED' END AS baseline_gate; PRAGMA quick_check; PRAGMA foreign_key_check;")
+          printf '%s\n' "$OUTPUT"
+          grep -q 'TEN_SECTION_BACKUP_BASELINE_OK' <<< "$OUTPUT"
+          ! grep -q 'TEN_SECTION_BACKUP_BASELINE_FAILED' <<< "$OUTPUT"
+          grep -Eq '(^|[[:space:]│])ok([[:space:]│]|$)' <<< "$OUTPUT"
+          echo "Verified: 32 articles, 10 active sections, 14 specialties, 6 content types, 31 classifications, 26 pending-review mappings for articles 25–50, empty migration ledger, and clean SQLite integrity checks." >> "$GITHUB_STEP_SUMMARY"
