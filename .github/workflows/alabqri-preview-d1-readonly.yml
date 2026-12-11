@@ -2,6 +2,14 @@ name: ALABQRI Preview D1 read-only audit
 
 on:
   workflow_dispatch:
+  pull_request:
+    branches:
+      - fix/eight-section-migration-contract-20261210
+    paths:
+      - 'migrations/**'
+      - 'assets/articles-library.js'
+      - 'functions/api/articles.js'
+      - '.github/workflows/alabqri-preview-d1-readonly.yml'
 
 permissions:
   contents: read
@@ -41,4 +49,4 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          npx --yes wrangler@4.170.0 d1 execute alabqri-db-preview-test --remote --config /tmp/alabqri-preview-wrangler.jsonc --command="SELECT 'ARTICLES' AS check_name, COUNT(*) AS total FROM articles; SELECT 'SECTIONS' AS check_name, COUNT(*) AS total FROM library_sections; SELECT 'SPECIALTIES' AS check_name, COUNT(*) AS total FROM library_specialties; SELECT 'CONTENT_TYPES' AS check_name, COUNT(*) AS total FROM library_content_types; SELECT 'CLASSIFICATIONS' AS check_name, COUNT(*) AS total FROM library_article_classification; SELECT 'MIGRATION_LEDGER' AS check_name, COUNT(*) AS total FROM d1_migrations; SELECT id,name,sort_order FROM library_sections ORDER BY sort_order;"
+          npx --yes wrangler@4.170.0 d1 execute alabqri-db-preview-test --remote --config /tmp/alabqri-preview-wrangler.jsonc --command="SELECT 'ARTICLES' AS check_name, COUNT(*) AS total FROM articles; SELECT 'SECTIONS' AS check_name, COUNT(*) AS total FROM library_sections; SELECT 'SPECIALTIES' AS check_name, COUNT(*) AS total FROM library_specialties; SELECT 'CONTENT_TYPES' AS check_name, COUNT(*) AS total FROM library_content_types; SELECT 'CLASSIFICATIONS' AS check_name, COUNT(*) AS total FROM library_article_classification; SELECT 'MIGRATION_LEDGER' AS check_name, COUNT(*) AS total FROM d1_migrations; SELECT id,name,sort_order,active FROM library_sections ORDER BY sort_order; SELECT a.id,a.title,a.category,c.primary_section_id,c.primary_specialty_id,c.content_type_id,c.editorial_status FROM articles a LEFT JOIN library_article_classification c ON c.article_id=a.id ORDER BY a.id; SELECT name,type,sql FROM sqlite_master WHERE type IN ('table','view') ORDER BY type,name;"
