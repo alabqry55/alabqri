@@ -1,0 +1,86 @@
+name: ALABQRI verify ten-section restored backup (read-only)
+
+on:
+  workflow_dispatch:
+    inputs:
+      restore_database_name:
+        description: Exact name of the isolated D1 database already restored from the fresh backup
+        required: true
+        type: string
+      restore_database_id:
+        description: D1 database ID of the isolated restore target (never Preview or Production)
+        required: true
+        type: string
+      backup_sha256:
+        description: SHA-256 of the SQL backup used for this restore
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: alabqri-ten-section-backup-readonly-verification
+  cancel-in-progress: false
+
+jobs:
+  verify-restored-backup:
+    name: Read-only verification of the ten-section restored D1
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.ALABQRI_D1_RESTORE_EDIT_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      RESTORE_D1_NAME: ${{ inputs.restore_database_name }}
+      RESTORE_D1_ID: ${{ inputs.restore_database_id }}
+      BACKUP_SHA256: ${{ inputs.backup_sha256 }}
+      PREVIEW_D1_ID: 2ca83444-b79b-4b71-89a6-4dc9d16cf23e
+      PRODUCTION_D1_ID: ec89342f-1553-48e8-969e-07dc0b86b2a7
+    steps:
+      - name: Check out dispatched commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+
+      - name: Enforce isolated target and record backup fingerprint
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$CLOUDFLARE_API_TOKEN" || { echo "::error::Missing D1 verification token"; exit 1; }
+          test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "::error::Missing Cloudflare account ID"; exit 1; }
+          [[ "$RESTORE_D1_ID" =~ ^[0-9a-fA-F-]{36}$ ]] || { echo "::error::Restore D1 ID must be a UUID"; exit 1; }
+          [[ "$BACKUP_SHA256" =~ ^[0-9a-fA-F]{64}$ ]] || { echo "::error::Backup SHA-256 must contain 64 hex characters"; exit 1; }
+          test -n "$RESTORE_D1_NAME" || { echo "::error::Restore D1 name is required"; exit 1; }
+          test "$RESTORE_D1_NAME" != "alabqri-db" || { echo "::error::Production database name is forbidden"; exit 1; }
+          test "$RESTORE_D1_NAME" != "alabqri-db-preview-test" || { echo "::error::Preview database name is forbidden"; exit 1; }
+          test "$RESTORE_D1_ID" != "$PREVIEW_D1_ID" || { echo "::error::Preview database ID is forbidden"; exit 1; }
+          test "$RESTORE_D1_ID" != "$PRODUCTION_D1_ID" || { echo "::error::Production database ID is forbidden"; exit 1; }
+          echo "Backup SHA-256 reference: $BACKUP_SHA256" >> "$GITHUB_STEP_SUMMARY"
+          echo "Target: $RESTORE_D1_NAME ($RESTORE_D1_ID)" >> "$GITHUB_STEP_SUMMARY"
+          echo "This workflow executes SELECT and PRAGMA checks only; it does not restore, migrate, or write data."
+
+      - name: Create isolated read-only Wrangler target configuration
+        shell: bash
+        run: |
+          set -euo pipefail
+          node -e 'const fs=require("node:fs"); const cfg={name:"alabqri-ten-section-readonly-verification",compatibility_date:"2026-12-09",account_id:process.env.CLOUDFLARE_ACCOUNT_ID,d1_databases:[{binding:"DB",database_name:process.env.RESTORE_D1_NAME,database_id:process.env.RESTORE_D1_ID}]}; fs.writeFileSync("/tmp/alabqri-readonly-wrangler.jsonc",JSON.stringify(cfg,null,2));'
+
+      - name: Verify restored backup baseline (read-only)
+        shell: bash
+        run: |
+          set -euo pipefail
+          OUTPUT="$(npx --yes wrangler@4.170.0 d1 execute "$RESTORE_D1_NAME" --remote --config /tmp/alabqri-readonly-wrangler.jsonc --command="SELECT CASE WHEN (SELECT COUNT(*) FROM articles)=32 AND (SELECT COUNT(*) FROM library_sections WHERE active=1)=10 AND (SELECT COUNT(*) FROM library_specialties)=14 AND (SELECT COUNT(*) FROM library_content_types)=6 AND (SELECT COUNT(*) FROM library_article_classification)=31 AND (SELECT COUNT(*) FROM library_article_classification WHERE article_id BETWEEN 'alabqri-article-25' AND 'alabqri-article-50')=26 AND (SELECT COUNT(*) FROM library_article_classification WHERE article_id BETWEEN 'alabqri-article-25' AND 'alabqri-article-50' AND editorial_status='pending_review')=26 AND (SELECT COUNT(*) FROM d1_migrations)=0 AND (SELECT COUNT(*) FROM pragma_foreign_key_check)=0 THEN 'TEN_SECTION_BACKUP_BASELINE_OK' ELSE 'TEN_SECTION_BACKUP_BASELINE_FAILED' END AS baseline_gate; PRAGMA quick_check; PRAGMA foreign_key_check;")
+          printf '%s\n' "$OUTPUT"
+          grep -q 'TEN_SECTION_BACKUP_BASELINE_OK' <<< "$OUTPUT"
+          ! grep -q 'TEN_SECTION_BACKUP_BASELINE_FAILED' <<< "$OUTPUT"
+          grep -q 'ok' <<< "$OUTPUT"
+          echo "Verified: 10 active sections, 14 specialties, 6 content types, 31 classifications, 26 pending-review article mappings, empty migration ledger, and clean SQLite integrity checks." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Confirm this workflow contains no database mutation command
+        shell: bash
+        run: |
+          set -euo pipefail
+          if grep -En 'migrations apply|INSERT INTO|UPDATE [a-z_]+ SET|DELETE FROM|DROP TABLE|ALTER TABLE|CREATE TABLE' .github/workflows/alabqri-verify-ten-section-backup.yml; then
+            echo "::error::Unexpected database mutation statement found in read-only verification workflow"
+            exit 1
+          fi
