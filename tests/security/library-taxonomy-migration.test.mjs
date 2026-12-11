@@ -77,3 +77,26 @@ test("migration 0003 preserves article, classification, content-type, and audit 
   assert.doesNotMatch(repair, /\b(?:INSERT|UPDATE|DELETE)\s+(?:INTO\s+)?library_content_types\b/i);
   assert.doesNotMatch(repair, /\b(?:INSERT|UPDATE|DELETE)\s+(?:INTO\s+)?article_admin_audit\b/i);
 });
+
+test("migration 0007 aligns the approved eight sections without touching article or classification records", async () => {
+  const alignment = await readFile(new URL("../../migrations/0007_library_eight_sections_alignment.sql", import.meta.url), "utf8");
+  const expected = [
+    ["quran", "📖 القرآن الكريم وعلومه", 1],
+    ["hadith", "📜 الحديث الشريف وعلومه", 2],
+    ["seerah-history", "📜 السيرة والتاريخ الإسلامي", 3],
+    ["dhikr-balance", "📿 الذكر والإتزان الإيماني", 4],
+    ["islamic-psychology-development", "🧠 علم النفس الإسلامي والتنمية البشرية", 5],
+    ["complementary-health", "🌱 الطب التكميلي والتوعية الصحية", 6],
+    ["research-studies", "🔬 الأبحاث والدراسات", 7],
+    ["knowledge-thought", "📚 المعرفة والفكر", 8]
+  ];
+  for (const [id, name, order] of expected) {
+    assert.ok(alignment.includes("WHERE id = '" + id + "'"), "missing section id " + id);
+    assert.ok(alignment.includes("name = '" + name + "', sort_order = " + order), "incorrect name/order for " + id);
+  }
+  assert.match(alignment, /INSERT INTO library_sections[\s\S]*?VALUES \('seerah-history'/i);
+  assert.doesNotMatch(alignment, /\b(?:INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+articles\b/i);
+  assert.doesNotMatch(alignment, /\b(?:INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+library_article_classification\b/i);
+  assert.doesNotMatch(alignment, /\b(?:INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+library_specialties\b/i);
+  assert.doesNotMatch(alignment, /\b(?:INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+library_content_types\b/i);
+});

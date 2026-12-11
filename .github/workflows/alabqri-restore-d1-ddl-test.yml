@@ -1,4 +1,4 @@
-name: ALABQRI isolated restore D1 DDL rehearsal
+name: ALABQRI isolated ten-section restore rehearsal
 
 on:
   workflow_dispatch:
@@ -7,14 +7,14 @@ permissions:
   contents: read
 
 concurrency:
-  group: alabqri-restore-d1-ddl-rehearsal
+  group: alabqri-ten-section-restore-rehearsal
   cancel-in-progress: false
 
 jobs:
-  isolated-ddl-rehearsal:
-    name: DDL rehearsal on disposable restore database only
+  isolated-ten-section-rehearsal:
+    name: Apply and verify migrations on the dedicated restore D1 only
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.ALABQRI_D1_RESTORE_EDIT_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -22,63 +22,76 @@ jobs:
       ALABQRI_PREVIEW_D1_ID: 2ca83444-b79b-4b71-89a6-4dc9d16cf23e
       ALABQRI_PRODUCTION_D1_ID: ec89342f-1553-48e8-969e-07dc0b86b2a7
     steps:
-      - name: Check out the exact reviewed reconciliation commit
+      - name: Check out the exact dispatched commit
         uses: actions/checkout@v4
         with:
-          ref: ee24775872c9e56f0a1f44d7eb74ae45f8f1f68b
+          ref: ${{ github.sha }}
 
-      - name: Enforce restore target identity and dedicated edit token
+      - name: Enforce disposable restore target identity
         shell: bash
         run: |
           set -euo pipefail
-          test -n "$CLOUDFLARE_API_TOKEN" || { echo "::error::Add ALABQRI_D1_RESTORE_EDIT_TOKEN as a dedicated D1 Edit token secret"; exit 1; }
-          test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "::error::CLOUDFLARE_ACCOUNT_ID is missing"; exit 1; }
+          test -n "$CLOUDFLARE_API_TOKEN" || { echo "::error::Missing dedicated ALABQRI_D1_RESTORE_EDIT_TOKEN"; exit 1; }
+          test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "::error::Missing CLOUDFLARE_ACCOUNT_ID"; exit 1; }
           test "$ALABQRI_RESTORE_D1_ID" = "a899cb2d-903c-4ec0-a0d0-559a700f6738" || { echo "::error::Unexpected restore D1 ID"; exit 1; }
           test "$ALABQRI_RESTORE_D1_ID" != "$ALABQRI_PREVIEW_D1_ID" || { echo "::error::Refusing to target Preview D1"; exit 1; }
           test "$ALABQRI_RESTORE_D1_ID" != "$ALABQRI_PRODUCTION_D1_ID" || { echo "::error::Refusing to target Production D1"; exit 1; }
 
-      - name: Create restore-only Wrangler config in the primary account
+      - name: Create restore-only Wrangler configuration
         shell: bash
         run: |
           set -euo pipefail
-          node -e 'const fs=require("node:fs"); const cfg={name:"alabqri-restore-ddl-rehearsal",compatibility_date:"2026-12-09",account_id:process.env.CLOUDFLARE_ACCOUNT_ID,d1_databases:[{binding:"DB",database_name:"alabqri-preview-restore-test",database_id:process.env.ALABQRI_RESTORE_D1_ID}]}; fs.writeFileSync("/tmp/alabqri-restore-wrangler.jsonc",JSON.stringify(cfg,null,2));'
+          node -e 'const fs=require("node:fs"); const cfg={name:"alabqri-ten-section-restore-rehearsal",compatibility_date:"2026-12-09",account_id:process.env.CLOUDFLARE_ACCOUNT_ID,d1_databases:[{binding:"DB",database_name:"alabqri-preview-restore-test",database_id:process.env.ALABQRI_RESTORE_D1_ID}]}; fs.writeFileSync("/tmp/alabqri-restore-wrangler.jsonc",JSON.stringify(cfg,null,2));'
 
-      - name: Run fresh read-only preflight on the exact restore target
+      - name: Read-only snapshot preflight
         shell: bash
         run: |
           set -euo pipefail
-          SQL="$(cat scripts/database/preflight-preview-reconciliation.sql)"
-          npx --yes wrangler@4.170.0 d1 execute alabqri-preview-restore-test --remote --config /tmp/alabqri-restore-wrangler.jsonc --command="$SQL"
+          npx --yes wrangler@4.170.0 d1 execute alabqri-preview-restore-test --remote --config /tmp/alabqri-restore-wrangler.jsonc --command="SELECT (SELECT COUNT(*) FROM articles) AS articles,(SELECT COUNT(*) FROM library_sections) AS sections,(SELECT COUNT(*) FROM library_specialties) AS specialties,(SELECT COUNT(*) FROM library_content_types) AS content_types,(SELECT COUNT(*) FROM library_article_classification) AS classifications,(SELECT COUNT(*) FROM d1_migrations) AS migration_ledger,(SELECT COUNT(*) FROM pragma_foreign_key_check) AS foreign_key_violations; SELECT id,name,sort_order,active FROM library_sections ORDER BY sort_order;"
 
-      - name: Enforce restore snapshot and staging safety gates
+      - name: Enforce exact seven-section legacy baseline before any write
         shell: bash
         run: |
           set -euo pipefail
-          npx --yes wrangler@4.170.0 d1 execute alabqri-preview-restore-test --remote --config /tmp/alabqri-restore-wrangler.jsonc --command="SELECT CASE WHEN (SELECT COUNT(*) FROM articles)=32 AND (SELECT COUNT(*) FROM library_sections)=7 AND (SELECT COUNT(*) FROM library_specialties)=14 AND (SELECT COUNT(*) FROM library_content_types)=6 AND (SELECT COUNT(*) FROM library_article_classification)=5 AND (SELECT COUNT(*) FROM d1_migrations)=0 AND NOT EXISTS (SELECT 1 FROM library_sections WHERE sort_order BETWEEN -1000008 AND -1000001) AND NOT EXISTS (SELECT 1 FROM library_sections WHERE id='seerah-history') AND NOT EXISTS (SELECT 1 FROM sqlite_master WHERE name IN ('article_publish_operations','idx_article_publish_operations_created','article_publish_update_targets','trg_article_publish_update_target_guard')) AND (SELECT COUNT(*) FROM pragma_foreign_key_check)=0 THEN 'PREFLIGHT_OK' ELSE abs(-9223372036854775808) END AS safety_gate;"
+          OUTPUT="$(npx --yes wrangler@4.170.0 d1 execute alabqri-preview-restore-test --remote --config /tmp/alabqri-restore-wrangler.jsonc --command="SELECT CASE WHEN (SELECT COUNT(*) FROM articles)=32 AND (SELECT COUNT(*) FROM library_sections)=7 AND (SELECT COUNT(*) FROM library_specialties)=14 AND (SELECT COUNT(*) FROM library_content_types)=6 AND (SELECT COUNT(*) FROM library_article_classification)=5 AND (SELECT COUNT(*) FROM d1_migrations)=0 AND NOT EXISTS (SELECT 1 FROM library_sections WHERE id IN ('aqeedah-fiqh','family-education')) AND NOT EXISTS (SELECT 1 FROM library_sections WHERE sort_order BETWEEN -1000010 AND -1000001) AND (SELECT COUNT(*) FROM pragma_foreign_key_check)=0 THEN 'RESTORE_PREFLIGHT_OK' ELSE 'RESTORE_PREFLIGHT_FAILED' END AS safety_gate;")
+          printf '%s\n' "$OUTPUT"
+          grep -q 'RESTORE_PREFLIGHT_OK' <<< "$OUTPUT"
+          ! grep -q 'RESTORE_PREFLIGHT_FAILED' <<< "$OUTPUT"
 
-      - name: Align approved eight-section taxonomy on restore database only
+      - name: Apply approved eight-section foundation alignment
         shell: bash
         run: |
           set -euo pipefail
           SQL="$(cat migrations/0007_library_eight_sections_alignment.sql)"
           npx --yes wrangler@4.170.0 d1 execute alabqri-preview-restore-test --remote --config /tmp/alabqri-restore-wrangler.jsonc --command="$SQL"
 
-      - name: Apply publisher-object DDL to restore database only
+      - name: Extend taxonomy to ten sections
         shell: bash
         run: |
           set -euo pipefail
-          SQL="$(cat scripts/database/preview-reconcile-publisher-objects.sql)"
+          SQL="$(cat migrations/0008_library_ten_sections_extension.sql)"
           npx --yes wrangler@4.170.0 d1 execute alabqri-preview-restore-test --remote --config /tmp/alabqri-restore-wrangler.jsonc --command="$SQL"
 
-      - name: Run read-only reconciliation postflight
+      - name: Map articles 25 through 50 without publishing
         shell: bash
         run: |
           set -euo pipefail
-          SQL="$(cat scripts/database/postflight-preview-reconciliation.sql)"
+          SQL="$(cat migrations/0009_library_initial_article_section_mapping.sql)"
           npx --yes wrangler@4.170.0 d1 execute alabqri-preview-restore-test --remote --config /tmp/alabqri-restore-wrangler.jsonc --command="$SQL"
 
-      - name: Verify SQLite and foreign-key integrity
+      - name: Apply article 37 editorial section correction
         shell: bash
         run: |
           set -euo pipefail
-          npx --yes wrangler@4.170.0 d1 execute alabqri-preview-restore-test --remote --config /tmp/alabqri-restore-wrangler.jsonc --command="PRAGMA quick_check; PRAGMA foreign_key_check;"
+          SQL="$(cat migrations/0010_article_37_critical_thinking_section_review.sql)"
+          npx --yes wrangler@4.170.0 d1 execute alabqri-preview-restore-test --remote --config /tmp/alabqri-restore-wrangler.jsonc --command="$SQL"
+
+      - name: Verify taxonomy, classification counts, review state and integrity
+        shell: bash
+        run: |
+          set -euo pipefail
+          OUTPUT="$(npx --yes wrangler@4.170.0 d1 execute alabqri-preview-restore-test --remote --config /tmp/alabqri-restore-wrangler.jsonc --command="SELECT CASE WHEN (SELECT COUNT(*) FROM articles)=32 AND (SELECT COUNT(*) FROM library_sections WHERE active=1)=10 AND (SELECT COUNT(DISTINCT sort_order) FROM library_sections WHERE active=1)=10 AND (SELECT COUNT(*) FROM library_article_classification)=31 AND (SELECT COUNT(*) FROM library_article_classification WHERE article_id BETWEEN 'alabqri-article-25' AND 'alabqri-article-50' AND editorial_status='pending_review')=26 AND (SELECT COUNT(*) FROM library_article_classification WHERE article_id='alabqri-article-37' AND primary_section_id='knowledge-thought' AND content_type_id='article' AND editorial_status='pending_review')=1 AND (SELECT COUNT(*) FROM pragma_foreign_key_check)=0 THEN 'TEN_SECTION_REHEARSAL_OK' ELSE 'TEN_SECTION_REHEARSAL_FAILED' END AS postflight_gate; PRAGMA quick_check; PRAGMA foreign_key_check;")
+          printf '%s\n' "$OUTPUT"
+          grep -q 'TEN_SECTION_REHEARSAL_OK' <<< "$OUTPUT"
+          ! grep -q 'TEN_SECTION_REHEARSAL_FAILED' <<< "$OUTPUT"
+          grep -Eq '(^|[[:space:]│])ok([[:space:]│]|$)' <<< "$OUTPUT"
