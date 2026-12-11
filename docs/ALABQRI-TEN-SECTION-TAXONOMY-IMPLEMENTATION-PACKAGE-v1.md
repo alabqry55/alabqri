@@ -4,7 +4,7 @@
 - المستودع: `alabqry55/alabqri`
 - فرع الحزمة: `feat/library-ten-section-taxonomy-plan-20261211`
 - نقطة الأساس: `7ac9262ef0e32bd3f0f84fdae6ae9940b80cc196` (فرع إصلاح عقد الأقسام الثمانية)
-- الحالة: حزمة تنفيذ برمجية جاهزة للمراجعة وPreview؛ لم تُطبّق migration على D1 ولم يحدث نشر إنتاجي.
+- الحالة: حزمة الأقسام العشرة مطبقة ومتحقق منها على Preview عبر migrations 0008–0010؛ لا يوجد دمج أو نشر إنتاجي.
 
 ## 1. القرار التنظيمي للحزمة
 
@@ -206,10 +206,30 @@
 
 التغيير المقصود محدود بسجل `alabqri-article-37`: نقل `primary_section_id` من `islamic-psychology-development` إلى `knowledge-thought`. يحافظ على `content_type_id='article'` وعلى `editorial_status='pending_review'` وعلى التخصص الفارغ كما هو، ولا يغيّر عنوان المقال أو نصه أو الفئة القديمة أو بيانات النشر. تستخدم migration شرطًا مطابقًا للقسم والعلامة السابقة `taxonomy-map-0009` لتجنب الكتابة فوق أي تعديل آخر. ويعيد rollback القيمة السابقة والعلامة السابقة فقط إذا كانت علامة 0010 موجودة.
 
-**حالة Migration 0010:** أُعدت وأضيفت إلى GitHub branch فقط؛ لم تُنفذ على Preview أو Production. يلزم فحص الملفات والاختبارات ثم تشغيلها يدويًا على Preview بعد نسخة احتياطية جديدة، والتحقق من سجل المقال 37 ومن بقاء 26 مقالًا في `pending_review` ومن سلامة المفاتيح الخارجية.
+**حالة Migration 0010 — منفذة ومتحقق منها على Preview:** نُفذت بعد نسخة احتياطية مستقلة بتاريخ 11 ديسمبر 2026. أظهر Wrangler نجاح استعلامين وكتابة صفّين. وأكد الاستعلام المباشر أن `alabqri-article-37` أصبح في `knowledge-thought`، مع `content_type_id='article'` و`editorial_status='pending_review'` وعلامة `taxonomy-review-0010`. بقي إجمالي المقالات 25–50 = 26، جميعها `pending_review`، وغير المصنف = 0، كما لم يُظهر `PRAGMA foreign_key_check` مخالفات. هذه النتائج تخص Preview فقط.
 
 ### حدود الاعتماد
 - المراجعة الحالية تصنيف موضوعي أولي وليست اعتمادًا علميًا/شرعيًا نهائيًا لمحتوى المقالات أو مصادرها.
 - لا تُنشأ التخصصات الفرعية أو الوسوم تلقائيًا بهذه migration.
 - لا تُغيّر أي حالة نشر، ولا تنشر المقالات، ولا تعدل Production.
 - PR #157 يبقى Draft وغير مدمج حتى استكمال الاختبارات والمراجعة والموافقة الصريحة.
+
+
+## 16. سجل إقفال تنفيذ Preview — 11 ديسمبر 2026
+
+### Migration 0010
+- قاعدة البيانات: `alabqri-db-preview-test`، المعرّف `2ca83444-b79b-4b71-89a6-4dc9d16cf23e`.
+- نسخة ما قبل التنفيذ: `ALABQRI_D1_Backups/alabqri-preview-20261211-pre-0010.sql`، SHA-256: `7690226b2ca0efbc425f6b140632d34729c96f4fbbc26f14b8a1f14d5e4902c4`.
+- نتيجة التنفيذ: استعلامان، صفان مقروءان، صفان مكتوبان، حجم القاعدة 0.97 MB.
+- نتيجة القراءة المباشرة للمقال 37: `primary_section_id=knowledge-thought`، `content_type_id=article`، `editorial_status=pending_review`، وعلامة `taxonomy-review-0010`.
+- نتيجة المجموعة 25–50: 26 مصنفًا، 26 قيد المراجعة، صفر غير مصنف.
+- فحص `PRAGMA foreign_key_check`: لا صفوف مخالفة ظاهرة.
+- خطأ الاستعلام الأول عن `specialty_id` كان بسبب اسم عمود غير موجود؛ أُعيد الفحص دون هذا العمود، ونجح. لا يُعد ذلك فشلًا في الترحيل.
+
+### حالة GitHub وCloudflare عند المراجعة النهائية
+- PR #157 مفتوح بوضع Draft، ولم يُدمج.
+- آخر commit الذي اختُبرت عليه الحزمة قبل تحديث هذا التوثيق: `20a3142102aa90de2f819a60485e233147701c0b`.
+- الاختبارات على ذلك commit: `ALABQRI Preview D1 read-only audit` و`Security and regression tests` و`ALABQRI security checks` — جميعها ناجحة.
+- Cloudflare Pages Preview ناجح: `https://57152004.alabqri.pages.dev`.
+- قاعدة Production `alabqri-db` لم تتغير، ولم يتم دمج الفرع إلى `main` أو نشره إنتاجيًا.
+- يجب إعادة انتظار CI ومعاينة Cloudflare على commit التوثيق الجديد قبل رفع حالة PR من Draft.
