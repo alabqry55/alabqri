@@ -509,11 +509,14 @@
         const legacySectionDefinitions = [
           {id:"quran",title:"القرآن الكريم وعلومه",icon:"📖",description:"القرآن والتدبر والتفسير وعلومه",category:"القرآن الكريم وعلومه"},
           {id:"hadith",title:"الحديث الشريف وعلومه",icon:"📜",description:"السنة النبوية والحديث الشريف وعلومه",category:"الحديث الشريف وعلومه"},
-          {id:"dhikr-balance",title:"الذكر والإتزان الإيماني",icon:"📿",description:"الأذكار والأدعية والاتزان الإيماني",category:"الأذكار والاتزان"},
+          {id:"seerah-history",title:"السيرة والتاريخ الإسلامي",icon:"📜",description:"السيرة النبوية والتاريخ والحضارة الإسلامية",category:""},
+          {id:"aqeedah-fiqh",title:"العقيدة والفقه والعلوم الشرعية",icon:"🕌",description:"العقيدة والفقه وأصول العلوم الشرعية",category:""},
+          {id:"dhikr-balance",title:"الذكر والاتزان الإيماني",icon:"📿",description:"الأذكار والأدعية والاتزان الإيماني",category:"الأذكار والاتزان"},
           {id:"islamic-psychology-development",title:"علم النفس الإسلامي والتنمية البشرية",icon:"🧠",description:"النفس والشخصية والمهارات الإنسانية",category:"التنمية البشرية"},
           {id:"complementary-health",title:"الطب التكميلي والتوعية الصحية",icon:"🌱",description:"الممارسات التكميلية والمعرفة الصحية",category:"الطب التكميلي"},
+          {id:"family-education",title:"الأسرة والتربية والعلاقات الإنسانية",icon:"👨‍👩‍👧‍👦",description:"التربية والعلاقات والحياة الأسرية",category:""},
           {id:"research-studies",title:"الأبحاث والدراسات",icon:"🔬",description:"الدراسات والتحليل العلمي",category:"البحث العلمي"},
-          {id:"knowledge-thought",title:"المعرفة والفكر",icon:"📚",description:"موضوعات معرفية وفكرية متنوعة",category:"موضوعات معرفية"}
+          {id:"knowledge-thought",title:"المعرفة والفكر والثقافة",icon:"📚",description:"موضوعات معرفية وفكرية وثقافية متنوعة",category:"موضوعات معرفية"}
         ];
         const legacySectionById = new Map(legacySectionDefinitions.map(section => [section.id, section]));
         const librarySections = taxonomy
