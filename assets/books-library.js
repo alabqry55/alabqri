@@ -50,7 +50,21 @@
     .abq-books-admin{border-color:#d2ad56;background:linear-gradient(180deg,#fffdf7,#f6f2e7)}
     .abq-books-admin input,.abq-books-admin textarea,.abq-books-admin select{border-color:#d6c18a}
     .abq-articles-status{border-color:#d7bd7b;background:#fbf8ed;color:#24364f}
-    @media(max-width:560px){.abq-library-hero{gap:.8rem;padding:1rem;border-radius:18px}.abq-library-hero-mark{flex-basis:68px;width:68px;font-size:1.7rem}.abq-library-hero p{font-size:.82rem}.abq-library-mode-nav{grid-template-columns:1fr}.abq-library-mode-nav button{min-height:50px}}
+    /* One unified ALABQRI frame: radiant gold over lapis/azure blue */
+    .abq-library-shell{position:relative;isolation:isolate;overflow:hidden;margin:1.1rem 0 1.25rem;padding:clamp(.8rem,2.2vw,1.45rem);border:2px solid #d7ad48;border-radius:26px;background:radial-gradient(ellipse at 12% 0%,rgba(255,232,159,.32),transparent 34%),linear-gradient(135deg,#092c68 0%,#12549a 42%,#07336e 72%,#092653 100%);box-shadow:0 18px 42px rgba(7,35,79,.22),inset 0 0 0 1px rgba(255,245,205,.25),inset 0 0 34px rgba(225,180,73,.12)}
+    .abq-library-shell:before{content:"";position:absolute;z-index:-1;inset:9px;border:1px solid rgba(244,211,125,.42);border-radius:18px;pointer-events:none}
+    .abq-library-shell:after{content:"";position:absolute;z-index:-1;width:260px;height:260px;right:-120px;bottom:-175px;border:1px solid rgba(247,218,143,.3);border-radius:50%;box-shadow:0 0 0 14px rgba(247,218,143,.045),0 0 0 30px rgba(247,218,143,.035),0 0 0 48px rgba(247,218,143,.025);pointer-events:none}
+    .abq-library-hero{gap:1.2rem;margin:0;padding:clamp(1rem,2.6vw,1.8rem) clamp(.7rem,1.7vw,1.2rem) 1.1rem;border:0;border-radius:0;background:transparent;box-shadow:none}
+    .abq-library-hero:before,.abq-library-hero:after{display:none}
+    .abq-library-hero-kicker{color:#ffe4a0;text-shadow:0 1px 10px rgba(255,225,153,.2)}
+    .abq-library-hero h2{color:#fff4d2;text-shadow:0 2px 12px rgba(0,0,0,.25)}
+    .abq-library-hero p{color:#edf5ff}
+    .abq-library-hero-mark{border-color:#f4d37e;background:radial-gradient(circle at 32% 23%,#fff9dc 0%,#f0cd70 23%,#c08c2d 53%,#15519a 56%,#092b61 100%);box-shadow:0 0 0 6px rgba(246,211,126,.13),0 10px 24px rgba(0,0,0,.28),inset 0 0 0 4px rgba(255,255,255,.2)}
+    .abq-library-mode-nav{grid-template-columns:repeat(2,minmax(0,1fr));gap:.75rem;margin:0;padding:.65rem;border:0;border-top:1px solid rgba(247,220,150,.42);border-radius:0 0 16px 16px;background:linear-gradient(90deg,rgba(5,27,63,.08),rgba(255,255,255,.04),rgba(5,27,63,.08));box-shadow:none}
+    .abq-library-mode-nav button{min-height:56px;border:1px solid #f0d17e;border-radius:13px;background:linear-gradient(135deg,#fff5d7 0%,#e9c56b 52%,#d7a943 100%);color:#092b61;font-size:1rem;font-weight:900;box-shadow:inset 0 1px 0 rgba(255,255,255,.8),0 5px 14px rgba(0,0,0,.15)}
+    .abq-library-mode-nav button:hover{transform:translateY(-2px);box-shadow:inset 0 1px 0 rgba(255,255,255,.8),0 9px 18px rgba(0,0,0,.22)}
+    .abq-library-mode-nav button[aria-pressed="true"]{border-color:#fff0bc;background:linear-gradient(135deg,#fff8e5 0%,#f2d27d 55%,#d9ad4d 100%);color:#082b62;box-shadow:inset 0 0 0 2px rgba(255,255,255,.34),0 0 0 2px rgba(247,219,146,.2),0 7px 18px rgba(0,0,0,.22)}
+    @media(max-width:560px){.abq-library-shell{padding:.65rem;border-radius:19px}.abq-library-shell:before{inset:6px;border-radius:13px}.abq-library-hero{gap:.8rem;padding:.8rem .55rem 1rem}.abq-library-hero-mark{flex-basis:64px;width:64px;font-size:1.6rem}.abq-library-hero p{font-size:.82rem}.abq-library-mode-nav{grid-template-columns:1fr;padding:.6rem}.abq-library-mode-nav button{min-height:49px}}
   `;
   const el = (tag, cls, value) => {
     const node = document.createElement(tag);
@@ -119,8 +133,10 @@
     const admin = el("section", "abq-books-admin");
     admin.hidden = true;
     panel.append(toolbar, status, grid, admin);
-    root.parentNode.insertBefore(hero, root);
-    root.parentNode.insertBefore(nav, root);
+    const shell = el("section", "abq-library-shell");
+    shell.setAttribute("aria-label", "مكتبة وأبحاث العبقري — التعريف ومسارات التصفح");
+    shell.append(hero, nav);
+    root.parentNode.insertBefore(shell, root);
     root.insertAdjacentElement("afterend", panel);
 
     const selectMode = async booksMode => {
