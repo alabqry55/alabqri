@@ -69,7 +69,7 @@ jobs:
         run: |
           set -euo pipefail
           OUTPUT="$(npx --yes wrangler@4.170.0 d1 execute "$ALABQRI_RESTORE_D1_NAME" --remote --config /tmp/alabqri-restore-wrangler.jsonc --command="SELECT (SELECT COUNT(*) FROM articles) AS articles,(SELECT COUNT(*) FROM library_sections) AS sections,(SELECT COUNT(*) FROM library_specialties) AS specialties,(SELECT COUNT(*) FROM library_content_types) AS content_types,(SELECT COUNT(*) FROM library_article_classification) AS classifications,(SELECT COUNT(*) FROM d1_migrations) AS migration_ledger,(SELECT COUNT(*) FROM pragma_foreign_key_check) AS foreign_key_violations; SELECT CASE WHEN (SELECT COUNT(*) FROM articles)=32 AND (SELECT COUNT(*) FROM library_sections)=8 AND (SELECT COUNT(*) FROM library_specialties)=14 AND (SELECT COUNT(*) FROM library_content_types)=6 AND (SELECT COUNT(*) FROM library_article_classification)=5 AND (SELECT COUNT(*) FROM d1_migrations)=0 AND (SELECT COUNT(*) FROM pragma_foreign_key_check)=0 AND NOT EXISTS (SELECT 1 FROM library_sections WHERE id IN ('aqeedah-fiqh','family-education')) AND NOT EXISTS (SELECT 1 FROM library_sections WHERE sort_order BETWEEN -1000010 AND -100001) THEN 'RESTORE_BASELINE_OK' ELSE 'RESTORE_BASELINE_FAILED' END AS safety_gate;")
-          printf '%s\\n' "$OUTPUT"
+          printf '%s\n' "$OUTPUT"
           grep -q 'RESTORE_BASELINE_OK' <<< "$OUTPUT"
           ! grep -q 'RESTORE_BASELINE_FAILED' <<< "$OUTPUT"
 
@@ -106,7 +106,7 @@ jobs:
         run: |
           set -euo pipefail
           OUTPUT="$(npx --yes wrangler@4.170.0 d1 execute "$ALABQRI_RESTORE_D1_NAME" --remote --config /tmp/alabqri-restore-wrangler.jsonc --command="SELECT CASE WHEN (SELECT COUNT(*) FROM articles)=32 AND (SELECT COUNT(*) FROM library_sections WHERE active=1)=10 AND (SELECT COUNT(DISTINCT sort_order) FROM library_sections WHERE active=1)=10 AND (SELECT COUNT(*) FROM library_article_classification)=31 AND (SELECT COUNT(*) FROM library_article_classification WHERE article_id BETWEEN 'alabqri-article-25' AND 'alabqri-article-50')=26 AND (SELECT COUNT(*) FROM library_article_classification WHERE article_id BETWEEN 'alabqri-article-25' AND 'alabqri-article-50' AND editorial_status='pending_review')=26 AND (SELECT COUNT(*) FROM library_article_classification WHERE article_id='alabqri-article-37' AND primary_section_id='knowledge-thought' AND content_type_id='article' AND editorial_status='pending_review')=1 AND (SELECT COUNT(*) FROM pragma_foreign_key_check)=0 THEN 'TEN_SECTION_REHEARSAL_OK' ELSE 'TEN_SECTION_REHEARSAL_FAILED' END AS postflight_gate; PRAGMA quick_check; PRAGMA foreign_key_check;")
-          printf '%s\\n' "$OUTPUT"
+          printf '%s\n' "$OUTPUT"
           grep -q 'TEN_SECTION_REHEARSAL_OK' <<< "$OUTPUT"
           ! grep -q 'TEN_SECTION_REHEARSAL_FAILED' <<< "$OUTPUT"
           grep -q 'ok' <<< "$OUTPUT"
@@ -137,7 +137,7 @@ jobs:
         run: |
           set -euo pipefail
           OUTPUT="$(npx --yes wrangler@4.170.0 d1 execute "$ALABQRI_RESTORE_D1_NAME" --remote --config /tmp/alabqri-restore-wrangler.jsonc --command="SELECT CASE WHEN (SELECT COUNT(*) FROM articles)=32 AND (SELECT COUNT(*) FROM library_sections WHERE active=1)=8 AND (SELECT COUNT(*) FROM library_article_classification)=5 AND (SELECT COUNT(*) FROM d1_migrations)=0 AND (SELECT COUNT(*) FROM pragma_foreign_key_check)=0 AND NOT EXISTS (SELECT 1 FROM library_sections WHERE id IN ('aqeedah-fiqh','family-education')) AND NOT EXISTS (SELECT 1 FROM library_article_classification WHERE article_id BETWEEN 'alabqri-article-25' AND 'alabqri-article-50') THEN 'ROLLBACK_REHEARSAL_OK' ELSE 'ROLLBACK_REHEARSAL_FAILED' END AS rollback_gate; SELECT id,name,sort_order,active FROM library_sections ORDER BY sort_order; PRAGMA quick_check; PRAGMA foreign_key_check;")
-          printf '%s\\n' "$OUTPUT"
+          printf '%s\n' "$OUTPUT"
           grep -q 'ROLLBACK_REHEARSAL_OK' <<< "$OUTPUT"
           ! grep -q 'ROLLBACK_REHEARSAL_FAILED' <<< "$OUTPUT"
           grep -q 'ok' <<< "$OUTPUT"
