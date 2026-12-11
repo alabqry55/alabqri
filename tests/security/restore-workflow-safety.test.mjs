@@ -17,7 +17,7 @@ test("restore rehearsal cannot silently target the known Preview or Production D
   assert.ok(workflow.includes('test "$ALABQRI_RESTORE_D1_ID" != "$ALABQRI_PREVIEW_D1_ID"'));
   assert.ok(workflow.includes('test "$ALABQRI_RESTORE_D1_ID" != "$ALABQRI_PRODUCTION_D1_ID"'));
   assert.equal(workflow.includes("ALABQRI_RESTORE_D1_ID: a899cb2d-903c-4ec0-a0d0-559a700f6738"), false);
-  assert.ok(workflow.includes("ALABQRI_RESTORE_D1_ID" =~ ^[0-9a-fA-F-]{36}$"));
+  assert.ok(workflow.includes('[[ "$ALABQRI_RESTORE_D1_ID" =~ ^[0-9a-fA-F-]{36}$ ]]'));
 });
 
 test("restore rehearsal validates the eight-section backup baseline before writes", () => {
