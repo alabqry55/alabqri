@@ -105,9 +105,8 @@ test("legacy article administration dashboard exposes all ten canonical categori
   assert.ok(selectStart >= 0 && selectEnd > selectStart, "legacy admin category selector is missing");
   const selector = html.slice(selectStart, selectEnd + "</select>".length);
   for (const label of [
-    "القرآن الكريم وعلومه",
-    "الحديث الشريف وعلومه",
-    "05 📿 الذكر والاتزان الإيماني",
+    "01 📖 القرآن الكريم وعلومه",
+    "02 📜 الحديث الشريف وعلومه",
     "03 🕌 السيرة والتاريخ الإسلامي",
     "04 ⚖️ العقيدة والفقه والعلوم الشرعية",
     "05 📿 الذكر والاتزان الإيماني",
