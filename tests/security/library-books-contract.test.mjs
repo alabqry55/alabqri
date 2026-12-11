@@ -14,6 +14,11 @@ test("books use dedicated tables and do not alter the articles table", () => {
   assert.doesNotMatch(migration, /ALTER\s+TABLE\s+articles|UPDATE\s+articles|DELETE\s+FROM\s+articles/i);
 });
 
+test("migration indexes only existing columns and is additive", () => {
+  assert.doesNotMatch(migration, /sort_order_placeholder|ALTER\\s+TABLE\\s+articles/i);
+  assert.ok(migration.includes("ON library_books(category_id,updated_at DESC)"));
+});
+
 test("book taxonomy includes the approved eleven reference groups", () => {
   for (const id of ["quran-sciences","hadith","seerah-history","islamic-psychology","human-development","complementary-medicine","dhikr-balance","research-studies","knowledge-culture","academic-references","training-materials"]) {
     assert.ok(migration.includes("'" + id + "'"));
