@@ -59,6 +59,15 @@ jobs:
           echo "Isolated target: $RESTORE_D1_NAME ($RESTORE_D1_ID)" >> "$GITHUB_STEP_SUMMARY"
           echo "SQL scope: SELECT and PRAGMA checks only. No restore, migrations, DDL, or data writes." >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Verify the supplied D1 ID resolves to the supplied restore name
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/d1/database/$RESTORE_D1_ID" \
+            | node -e 'let raw="";process.stdin.setEncoding("utf8");process.stdin.on("data",c=>raw+=c);process.stdin.on("end",()=>{const body=JSON.parse(raw);if(!body.success||body.result?.name!==process.env.RESTORE_D1_NAME||body.result?.uuid!==process.env.RESTORE_D1_ID){console.error("::error::D1 database ID/name pair does not match Cloudflare metadata");process.exit(1)}console.log("Verified isolated D1 identity: "+body.result.name+" ("+body.result.uuid+")")})'
+
       - name: Create isolated Wrangler target configuration
         shell: bash
         run: |
