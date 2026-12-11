@@ -159,6 +159,7 @@
         if (!response.ok) return;
         const data = await response.json().catch(()=>({}));
         if (!Array.isArray(data.books)) return;
+        admin.replaceChildren();
         admin.hidden = false;
         admin.append(el("h3","","إدارة الكتب والمراجع — مساحة المالك"));
         admin.appendChild(el("p","abq-books-note","إضافة كتاب تتطلب PDF، ويظل الكتاب مسودة افتراضيًا. لا يُنشر للعامة إلا بعد توثيق الحقوق."));
