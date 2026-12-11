@@ -84,7 +84,7 @@ test("migration 0007 aligns the approved eight sections without touching article
     ["quran", "📖 القرآن الكريم وعلومه", 1],
     ["hadith", "📜 الحديث الشريف وعلومه", 2],
     ["seerah-history", "📜 السيرة والتاريخ الإسلامي", 3],
-    ["dhikr-balance", "📿 الذكر والإتزان الإيماني", 4],
+    ["dhikr-balance", "📿 الذكر والاتزان الإيماني", 4],
     ["islamic-psychology-development", "🧠 علم النفس الإسلامي والتنمية البشرية", 5],
     ["complementary-health", "🌱 الطب التكميلي والتوعية الصحية", 6],
     ["research-studies", "🔬 الأبحاث والدراسات", 7],
