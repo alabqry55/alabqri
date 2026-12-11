@@ -98,7 +98,7 @@ test("homepage article admin uses the owner OAuth session, not ARTICLES_ADMIN_KE
   assert.ok(html.includes("scheduledAt}"));
 });
 
-test("legacy article administration dashboard exposes all seven canonical categories", async () => {
+test("legacy article administration dashboard exposes all ten canonical categories", async () => {
   const html = await readFile(new URL("../../index.html", import.meta.url), "utf8");
   const selectStart = html.indexOf('<select id="abq-admin-category-input"');
   const selectEnd = html.indexOf("</select>", selectStart);
@@ -107,24 +107,31 @@ test("legacy article administration dashboard exposes all seven canonical catego
   for (const label of [
     "القرآن الكريم وعلومه",
     "الحديث الشريف وعلومه",
-    "03 📿 الذكر والإتزان الإيماني",
-    "علم النفس الإسلامي والتنمية البشرية",
-    "الطب التكميلي والتوعية الصحية",
-    "الأبحاث والدراسات",
-    "المعرفة والفكر"
+    "05 📿 الذكر والاتزان الإيماني",
+    "03 🕌 السيرة والتاريخ الإسلامي",
+    "04 ⚖️ العقيدة والفقه والعلوم الشرعية",
+    "05 📿 الذكر والاتزان الإيماني",
+    "06 🧠 علم النفس الإسلامي والتنمية البشرية",
+    "07 🌿 الطب التكميلي والتوعية الصحية",
+    "08 👨‍👩‍👧 الأسرة والتربية والعلاقات الإنسانية",
+    "09 🔬 الأبحاث والدراسات",
+    "10 📚 المعرفة والفكر والثقافة"
   ]) assert.ok(selector.includes(label), "legacy admin selector missing: " + label);
   for (const value of [
     "القرآن الكريم وعلومه",
     "الحديث الشريف وعلومه",
+    "السيرة والتاريخ الإسلامي",
+    "العقيدة والفقه والعلوم الشرعية",
     "الأذكار والاتزان",
     "التنمية البشرية",
     "الطب التكميلي",
+    "الأسرة والتربية والعلاقات الإنسانية",
     "البحث العلمي",
     "موضوعات معرفية"
   ]) assert.ok(selector.includes('value="' + value + '"'), "legacy admin selector missing stored value: " + value);
 });
 
-test("seven-section library replaces the legacy article list only after a valid API response", async () => {
+test("ten-section library replaces the legacy article list only after a valid API response", async () => {
   const html = await readFile(new URL("../../index.html", import.meta.url), "utf8");
   const source = await readFile(new URL("../../assets/articles-library.js", import.meta.url), "utf8");
   assert.ok(html.includes('id="abq-articles-list"'));
@@ -203,7 +210,7 @@ test("OAuth callback configuration rejects non-HTTPS and foreign hosts", async (
 
 test("new article library exposes subject sections and client-side search without changing stored category values", async () => {
   const source = await readFile(new URL("../../assets/articles-library.js", import.meta.url), "utf8");
-  for (const section of ["القرآن الكريم وعلومه","الحديث الشريف وعلومه","السيرة والتاريخ الإسلامي","العقيدة والفقه والعلوم الشرعية","الذكر والإتزان الإيماني","علم النفس الإسلامي والتنمية البشرية","الطب التكميلي والتوعية الصحية","الأسرة والتربية والعلاقات الإنسانية","الأبحاث والدراسات","المعرفة والفكر والثقافة"]) {
+  for (const section of ["القرآن الكريم وعلومه","الحديث الشريف وعلومه","السيرة والتاريخ الإسلامي","العقيدة والفقه والعلوم الشرعية","الذكر والاتزان الإيماني","علم النفس الإسلامي والتنمية البشرية","الطب التكميلي والتوعية الصحية","الأسرة والتربية والعلاقات الإنسانية","الأبحاث والدراسات","المعرفة والفكر والثقافة"]) {
     assert.ok(source.includes(section), "missing library section: " + section);
   }
   assert.ok(source.includes('searchInput.type = "search"'));
