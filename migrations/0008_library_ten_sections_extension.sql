@@ -44,7 +44,7 @@ UPDATE library_sections SET name = 'القرآن الكريم وعلومه', sor
 UPDATE library_sections SET name = 'الحديث الشريف وعلومه', sort_order = 2, active = 1 WHERE id = 'hadith';
 UPDATE library_sections SET name = 'السيرة والتاريخ الإسلامي', sort_order = 3, active = 1 WHERE id = 'seerah-history';
 UPDATE library_sections SET name = 'العقيدة والفقه والعلوم الشرعية', sort_order = 4, active = 1 WHERE id = 'aqeedah-fiqh';
-UPDATE library_sections SET name = 'الذكر والاتزان الإيماني', sort_order = 5, active = 1 WHERE id = 'dhikr-balance';
+UPDATE library_sections SET name = 'الذكر والإتزان الإيماني', sort_order = 5, active = 1 WHERE id = 'dhikr-balance';
 UPDATE library_sections SET name = 'علم النفس الإسلامي والتنمية البشرية', sort_order = 6, active = 1 WHERE id = 'islamic-psychology-development';
 UPDATE library_sections SET name = 'الطب التكميلي والتوعية الصحية', sort_order = 7, active = 1 WHERE id = 'complementary-health';
 UPDATE library_sections SET name = 'الأسرة والتربية والعلاقات الإنسانية', sort_order = 8, active = 1 WHERE id = 'family-education';
