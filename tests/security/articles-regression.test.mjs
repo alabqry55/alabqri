@@ -203,7 +203,7 @@ test("OAuth callback configuration rejects non-HTTPS and foreign hosts", async (
 
 test("new article library exposes subject sections and client-side search without changing stored category values", async () => {
   const source = await readFile(new URL("../../assets/articles-library.js", import.meta.url), "utf8");
-  for (const section of ["القرآن الكريم وعلومه","الحديث الشريف وعلومه","الذكر والإتزان الإيماني","علم النفس الإسلامي والتنمية البشرية","الطب التكميلي والتوعية الصحية","الأبحاث والدراسات","المعرفة والفكر"]) {
+  for (const section of ["القرآن الكريم وعلومه","الحديث الشريف وعلومه","السيرة والتاريخ الإسلامي","العقيدة والفقه والعلوم الشرعية","الذكر والإتزان الإيماني","علم النفس الإسلامي والتنمية البشرية","الطب التكميلي والتوعية الصحية","الأسرة والتربية والعلاقات الإنسانية","الأبحاث والدراسات","المعرفة والفكر والثقافة"]) {
     assert.ok(source.includes(section), "missing library section: " + section);
   }
   assert.ok(source.includes('searchInput.type = "search"'));
