@@ -70,7 +70,7 @@ jobs:
         run: |
           set -euo pipefail
           OUTPUT="$(npx --yes wrangler@4.170.0 d1 execute "$RESTORE_D1_NAME" --remote --config /tmp/alabqri-readonly-wrangler.jsonc --command="SELECT CASE WHEN (SELECT COUNT(*) FROM articles)=32 AND (SELECT COUNT(*) FROM library_sections WHERE active=1)=10 AND (SELECT COUNT(*) FROM library_specialties)=14 AND (SELECT COUNT(*) FROM library_content_types)=6 AND (SELECT COUNT(*) FROM library_article_classification)=31 AND (SELECT COUNT(*) FROM library_article_classification WHERE article_id BETWEEN 'alabqri-article-25' AND 'alabqri-article-50')=26 AND (SELECT COUNT(*) FROM library_article_classification WHERE article_id BETWEEN 'alabqri-article-25' AND 'alabqri-article-50' AND editorial_status='pending_review')=26 AND (SELECT COUNT(*) FROM d1_migrations)=0 AND (SELECT COUNT(*) FROM pragma_foreign_key_check)=0 THEN 'TEN_SECTION_BACKUP_BASELINE_OK' ELSE 'TEN_SECTION_BACKUP_BASELINE_FAILED' END AS baseline_gate; PRAGMA quick_check; PRAGMA foreign_key_check;")
-          printf '%s\\n' "$OUTPUT"
+          printf '%s\n' "$OUTPUT"
           grep -q 'TEN_SECTION_BACKUP_BASELINE_OK' <<< "$OUTPUT"
           ! grep -q 'TEN_SECTION_BACKUP_BASELINE_FAILED' <<< "$OUTPUT"
           grep -Eq '(^|[[:space:]│])ok([[:space:]│]|$)' <<< "$OUTPUT"
