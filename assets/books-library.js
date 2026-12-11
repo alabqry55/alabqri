@@ -21,6 +21,36 @@
     .abq-books-admin label.wide{grid-column:1/-1}
     .abq-books-admin button{grid-column:1/-1}
     @media(max-width:560px){.abq-library-mode-nav{display:grid}.abq-library-mode-nav button{width:100%}.abq-books-panel{padding:.75rem}}
+
+    /* ALABQRI premium library identity: midnight navy + luminous gold */
+    .abq-library-hero{position:relative;isolation:isolate;display:flex;align-items:center;justify-content:space-between;gap:1.25rem;overflow:hidden;margin:1.1rem 0 .9rem;padding:clamp(1.2rem,3vw,2.2rem);border:1px solid rgba(226,190,96,.78);border-radius:24px;background:radial-gradient(ellipse at 12% 8%,rgba(218,177,83,.22),transparent 36%),linear-gradient(125deg,#07152d 0%,#10284a 52%,#172f50 100%);color:#fff;box-shadow:0 16px 36px rgba(4,16,36,.2),inset 0 0 0 1px rgba(255,255,255,.06);direction:rtl;text-align:right}
+    .abq-library-hero:before,.abq-library-hero:after{content:"";position:absolute;z-index:-1;pointer-events:none;border:1px solid rgba(225,187,91,.24);border-radius:50%}
+    .abq-library-hero:before{width:230px;height:230px;left:-70px;top:-115px;box-shadow:0 0 0 14px rgba(225,187,91,.035),0 0 0 30px rgba(225,187,91,.025)}
+    .abq-library-hero:after{width:150px;height:150px;left:7%;bottom:-112px;box-shadow:0 0 0 12px rgba(225,187,91,.035)}
+    .abq-library-hero-copy{position:relative;z-index:1;min-width:0}
+    .abq-library-hero-kicker{display:inline-flex;align-items:center;gap:.45rem;margin:0 0 .45rem;color:#f1d48b;font-size:.76rem;font-weight:800;letter-spacing:.12em}
+    .abq-library-hero h2{margin:0;color:#fff;font-size:clamp(1.35rem,3vw,2.15rem);font-weight:900;line-height:1.55}
+    .abq-library-hero p{max-width:760px;margin:.45rem 0 0;color:#e5eaf2;font-size:clamp(.88rem,1.5vw,1rem);line-height:1.9}
+    .abq-library-hero-mark{display:grid;place-items:center;flex:0 0 clamp(76px,10vw,112px);width:clamp(76px,10vw,112px);aspect-ratio:1;border:2px solid #e6c16a;border-radius:50%;background:radial-gradient(circle at 35% 25%,#fff0bd 0%,#d9ad4f 22%,#8e6422 58%,#142947 60%,#0a1930 100%);box-shadow:0 0 0 6px rgba(226,190,96,.12),0 10px 24px rgba(0,0,0,.25),inset 0 0 0 4px rgba(255,255,255,.12);color:#fff7dc;font-size:2.25rem}
+    .abq-library-mode-nav{position:relative;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.7rem;margin:0 0 1.1rem;padding:.55rem;border:1px solid #d6b45f;border-radius:17px;background:linear-gradient(135deg,#fdfbf5,#f4ead0);box-shadow:0 7px 20px rgba(18,37,65,.07)}
+    .abq-library-mode-nav button{position:relative;min-height:58px;padding:.8rem 1rem;border:1px solid #c8a451;border-radius:12px;background:linear-gradient(180deg,#fff 0%,#fbf8ef 100%);color:#102747;font-size:1rem;font-weight:900;box-shadow:inset 0 1px 0 #fff;transition:transform .18s ease,box-shadow .18s ease,background .18s ease}
+    .abq-library-mode-nav button:hover{transform:translateY(-2px);box-shadow:0 8px 18px rgba(16,39,71,.12)}
+    .abq-library-mode-nav button[aria-pressed="true"]{border-color:#e7c66e;background:linear-gradient(135deg,#102342,#1c3c63);color:#ffe5a0;box-shadow:0 7px 18px rgba(9,28,55,.2),inset 0 0 0 1px rgba(255,226,157,.25)}
+    .abq-books-panel{border:1px solid #d7b65e;background:linear-gradient(180deg,#fffefa 0%,#f8f7f1 100%);box-shadow:0 12px 28px rgba(15,35,62,.07)}
+    .abq-books-panel>h2{margin:0 0 .65rem;padding:.15rem 0 .7rem;border-bottom:1px solid #ead9a9;color:#102747;font-size:1.35rem;font-weight:900}
+    .abq-books-note{border-right:4px solid #d2a846;background:linear-gradient(100deg,#fbf7e9,#fffdf7);color:#35445a}
+    .abq-books-toolbar input,.abq-books-toolbar select{border:1px solid #d6c18a;box-shadow:0 2px 8px rgba(16,39,71,.035)}
+    .abq-books-toolbar input:focus,.abq-books-toolbar select:focus{outline:2px solid rgba(202,160,66,.35);border-color:#bd9138}
+    .abq-book-card{border:1px solid #ddcfaa;border-radius:17px;background:linear-gradient(180deg,#fff 0%,#fdfbf6 100%);box-shadow:0 5px 16px rgba(13,34,61,.055);transition:transform .18s ease,box-shadow .18s ease,border-color .18s ease}
+    .abq-book-card:hover{transform:translateY(-3px);border-color:#c9a34d;box-shadow:0 12px 24px rgba(13,34,61,.11)}
+    .abq-book-cover{height:240px;padding:.55rem;box-sizing:border-box;border:1px solid #e6d8b4;background:radial-gradient(circle,#fff 0%,#f4f0e4 100%)}
+    .abq-book-card h3,.abq-book-card h4{margin:.1rem 0;color:#102747;font-size:1.05rem;font-weight:900;line-height:1.75}
+    .abq-book-actions a,.abq-books-admin button{border:1px solid #c9a34d;background:linear-gradient(135deg,#102342,#1b3a60);color:#ffedbd;box-shadow:0 3px 9px rgba(13,34,61,.12)}
+    .abq-book-actions a:hover,.abq-books-admin button:hover{background:linear-gradient(135deg,#c59a3d,#e6c36e);color:#102342}
+    .abq-books-admin{border-color:#d2ad56;background:linear-gradient(180deg,#fffdf7,#f6f2e7)}
+    .abq-books-admin input,.abq-books-admin textarea,.abq-books-admin select{border-color:#d6c18a}
+    .abq-articles-status{border-color:#d7bd7b;background:#fbf8ed;color:#24364f}
+    @media(max-width:560px){.abq-library-hero{gap:.8rem;padding:1rem;border-radius:18px}.abq-library-hero-mark{flex-basis:68px;width:68px;font-size:1.7rem}.abq-library-hero p{font-size:.82rem}.abq-library-mode-nav{grid-template-columns:1fr}.abq-library-mode-nav button{min-height:50px}}
   `;
   const el = (tag, cls, value) => {
     const node = document.createElement(tag);
@@ -47,6 +77,17 @@
       style.textContent = css;
       document.head.appendChild(style);
     }
+    const hero = el("section", "abq-library-hero");
+    hero.setAttribute("aria-label", "هوية مكتبة وأبحاث العبقري");
+    const heroCopy = el("div", "abq-library-hero-copy");
+    heroCopy.append(
+      el("div", "abq-library-hero-kicker", "✦ ALABQRI • KNOWLEDGE LIBRARY"),
+      el("h2", "", "مكتبة وأبحاث العبقري"),
+      el("p", "", "وجهتك المعرفية للمقالات والأبحاث والكتب والمراجع؛ معرفة موثوقة، وتصنيف منظم، وتجربة قراءة تليق بالباحث والقارئ.")
+    );
+    const heroMark = el("div", "abq-library-hero-mark", "✧");
+    heroMark.setAttribute("aria-hidden", "true");
+    hero.append(heroCopy, heroMark);
     const nav = el("nav", "abq-library-mode-nav");
     nav.setAttribute("aria-label", "مسارات مكتبة وأبحاث العبقري");
     const articlesButton = el("button", "", "📰 المقالات والأبحاث");
@@ -78,6 +119,7 @@
     const admin = el("section", "abq-books-admin");
     admin.hidden = true;
     panel.append(toolbar, status, grid, admin);
+    root.parentNode.insertBefore(hero, root);
     root.parentNode.insertBefore(nav, root);
     root.insertAdjacentElement("afterend", panel);
 
