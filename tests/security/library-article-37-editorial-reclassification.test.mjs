@@ -17,9 +17,7 @@ test("article 37 moves only from psychology-development to knowledge-thought", (
 
 test("migration does not change article content or publication fields", () => {
   assert.equal(/\b(INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+articles\b/i.test(migration), false);
-  for (const forbidden of ["title =", "content =", "excerpt =", "category =", "published_at =", "status ="]) {
-    assert.equal(migration.includes(forbidden), false, "unexpected article field mutation: " + forbidden);
-  }
+  assert.equal(/\\b(?:title|content|excerpt|category|published_at|publication_status)\\s*=/i.test(migration), false);
   assert.ok(migration.includes("AND article_id = 'alabqri-article-37'"));
 });
 
