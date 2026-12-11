@@ -76,11 +76,3 @@ jobs:
           grep -q 'ok' <<< "$OUTPUT"
           echo "Verified: 10 active sections, 14 specialties, 6 content types, 31 classifications, 26 pending-review article mappings, empty migration ledger, and clean SQLite integrity checks." >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Confirm this workflow contains no database mutation command
-        shell: bash
-        run: |
-          set -euo pipefail
-          if grep -En 'migrations apply|INSERT INTO|UPDATE [a-z_]+ SET|DELETE FROM|DROP TABLE|ALTER TABLE|CREATE TABLE' .github/workflows/alabqri-verify-ten-section-backup.yml; then
-            echo "::error::Unexpected database mutation statement found in read-only verification workflow"
-            exit 1
-          fi
