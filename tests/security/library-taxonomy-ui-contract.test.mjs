@@ -61,7 +61,7 @@ test("article editor presents the ten approved sections and grouped article fiel
     "الحديث الشريف وعلومه",
     "السيرة والتاريخ الإسلامي",
     "العقيدة والفقه والعلوم الشرعية",
-    "الذكر والإتزان الإيماني",
+    "الذكر والاتزان الإيماني",
     "علم النفس الإسلامي والتنمية البشرية",
     "الطب التكميلي والتوعية الصحية",
     "الأسرة والتربية والعلاقات الإنسانية",
@@ -72,7 +72,7 @@ test("article editor presents the ten approved sections and grouped article fiel
   assert.ok(ui.includes("ثانيًا: بيانات النشر"));
   assert.ok(ui.includes("ثالثًا: محتوى المادة"));
   assert.ok(ui.includes("رابعًا: الوسوم وبيانات SEO"));
-  assert.ok(ui.includes('id:"dhikr-balance",title:"الذكر والإتزان الإيماني",icon:"📿"'));
+  assert.ok(ui.includes('id:"dhikr-balance",title:"الذكر والاتزان الإيماني",icon:"📿"'));
 });
 
 
@@ -84,7 +84,7 @@ test("category filter preserves the all-sections option and displays all ten ico
     ["📜","الحديث الشريف وعلومه"],
     ["📜","السيرة والتاريخ الإسلامي"],
     ["🕌","العقيدة والفقه والعلوم الشرعية"],
-    ["📿","الذكر والإتزان الإيماني"],
+    ["📿","الذكر والاتزان الإيماني"],
     ["🧠","علم النفس الإسلامي والتنمية البشرية"],
     ["🌱","الطب التكميلي والتوعية الصحية"],
     ["👨‍👩‍👧‍👦","الأسرة والتربية والعلاقات الإنسانية"],

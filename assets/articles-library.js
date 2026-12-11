@@ -286,7 +286,7 @@
 
     // Reuse the existing article-list position instead of aborting initialization.
     // The legacy list stays visible until the API responds successfully; then the
-    // new seven-section renderer replaces only that list container (not the admin UI).
+    // new ten-section renderer replaces only that list container (not the admin UI).
     const legacyArticleList = articleTab.querySelector("#abq-articles-list");
     const headingScope = articleTab;
     const heading = Array.from(headingScope.querySelectorAll("h1,h2,h3,h4")).find(el =>
@@ -511,7 +511,7 @@
           {id:"hadith",title:"الحديث الشريف وعلومه",icon:"📜",description:"السنة النبوية والحديث الشريف وعلومه",category:"الحديث الشريف وعلومه"},
           {id:"seerah-history",title:"السيرة والتاريخ الإسلامي",icon:"📜",description:"السيرة النبوية والتاريخ والحضارة الإسلامية",category:"السيرة والتاريخ الإسلامي"},
           {id:"aqeedah-fiqh",title:"العقيدة والفقه والعلوم الشرعية",icon:"🕌",description:"العقيدة والفقه وأصول العلوم الشرعية",category:"العقيدة والفقه والعلوم الشرعية"},
-          {id:"dhikr-balance",title:"الذكر والإتزان الإيماني",icon:"📿",description:"الأذكار والأدعية والاتزان الإيماني",category:"الأذكار والاتزان"},
+          {id:"dhikr-balance",title:"الذكر والاتزان الإيماني",icon:"📿",description:"الأذكار والأدعية والاتزان الإيماني",category:"الأذكار والاتزان"},
           {id:"islamic-psychology-development",title:"علم النفس الإسلامي والتنمية البشرية",icon:"🧠",description:"النفس والشخصية والمهارات الإنسانية",category:"التنمية البشرية"},
           {id:"complementary-health",title:"الطب التكميلي والتوعية الصحية",icon:"🌱",description:"الممارسات التكميلية والمعرفة الصحية",category:"الطب التكميلي"},
           {id:"family-education",title:"الأسرة والتربية والعلاقات الإنسانية",icon:"👨‍👩‍👧‍👦",description:"التربية والعلاقات والحياة الأسرية",category:"الأسرة والتربية والعلاقات الإنسانية"},
@@ -934,7 +934,7 @@
         editCategoryWrap.appendChild(el("span", "", "القسم الرئيسي"));
         const editCategory = el("select");
         editCategory.name = "category";
-        // Present all seven canonical library sections in administration while
+        // Present all ten canonical library sections in administration while
         // preserving the existing stored category values for backward compatibility.
         // Quran and Hadith are new category values; legacy categories remain unchanged.
         librarySections.forEach((section, index) => {
