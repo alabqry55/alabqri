@@ -9550,6 +9550,26 @@ html body footer.abq-footer-unified-frame > .container{
     word-break:normal !important;
     line-height:1.8 !important;
   }
+  /* Use the same canonical contact/services content on mobile and desktop. */
+  #home .abq-home-contact-mobile-only {
+    display:none !important;
+  }
+  #home #abq-home-contact-desktop-host {
+    display:block !important;
+    width:100% !important;
+    max-width:100% !important;
+    min-width:0 !important;
+    margin:1rem 0 1.25rem !important;
+    padding:.7rem !important;
+    box-sizing:border-box !important;
+    overflow:visible !important;
+  }
+  #home #abq-home-contact-desktop-host :where(.abq-contact-premium-card,.abq-contact-doctor-card,.abq-contact-linktree-card,.abq-contact-info-card) {
+    width:100% !important;
+    max-width:100% !important;
+    min-width:0 !important;
+    box-sizing:border-box !important;
+  }
   #home #stats-bar {
     grid-template-columns:repeat(2,minmax(0,1fr)) !important;
     gap:.55rem !important;
