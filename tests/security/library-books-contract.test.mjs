@@ -1,11 +1,20 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { Script } from "node:vm";
 
 const migration = await readFile(new URL("../../migrations/0011_library_books_foundation.sql", import.meta.url), "utf8");
 const publicApi = await readFile(new URL("../../functions/api/library/books.js", import.meta.url), "utf8");
 const fileApi = await readFile(new URL("../../functions/api/library/books/[id]/file.js", import.meta.url), "utf8");
 const adminApi = await readFile(new URL("../../functions/api/admin/library/books.js", import.meta.url), "utf8");
+const booksUi = await readFile(new URL("../../assets/books-library.js", import.meta.url), "utf8");
+
+test("books interface parses and uses the separate public and owner APIs", () => {
+  assert.doesNotThrow(() => new Script(booksUi));
+  assert.ok(booksUi.includes("/api/library/books"));
+  assert.ok(booksUi.includes("/api/admin/library/books"));
+  assert.ok(booksUi.includes("الكتب والمراجع"));
+});
 
 test("books use dedicated tables and do not alter the articles table", () => {
   for (const table of ["library_book_categories","library_books","library_book_files","library_book_audit"]) {
