@@ -17,7 +17,7 @@ test("article 37 moves only from psychology-development to knowledge-thought", (
 
 test("migration does not change article content or publication fields", () => {
   assert.equal(/\b(INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+articles\b/i.test(migration), false);
-  assert.equal(/\\b(?:title|content|excerpt|category|published_at|publication_status)\\s*=/i.test(migration), false);
+  assert.equal(/\b(?:title|content|excerpt|category|published_at|publication_status)\s*=/i.test(migration), false);
   assert.ok(migration.includes("AND article_id = 'alabqri-article-37'"));
 });
 
@@ -25,7 +25,7 @@ test("rollback restores the exact previous section and 0009 marker", () => {
   assert.ok(rollback.includes("primary_section_id = 'islamic-psychology-development'"));
   assert.ok(rollback.includes("taxonomy-map-0009"));
   assert.ok(rollback.includes("taxonomy-review-0010"));
-  assert.ok(rollback.includes("AND article_id = 'alabqri-article-37'"));
+  assert.ok(rollback.includes("WHERE article_id = 'alabqri-article-37'"));
   assert.equal(/\b(UPDATE|DELETE\s+FROM)\s+articles\b/i.test(rollback), false);
 });
 
