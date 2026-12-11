@@ -1,4 +1,4 @@
--- ALABQRI final eight-section taxonomy alignment.
+-- ALABQRI intermediate eight-section foundation for the approved ten-section taxonomy.
 -- Preview-first: labels/order only; does not rewrite articles, classifications,
 -- specialties, content types, or audit history.
 -- Preserve existing IDs and legacy article.category values.
@@ -34,7 +34,7 @@ ON CONFLICT(id) DO UPDATE SET
 UPDATE library_sections SET name = '📖 القرآن الكريم وعلومه', sort_order = 1 WHERE id = 'quran';
 UPDATE library_sections SET name = '📜 الحديث الشريف وعلومه', sort_order = 2 WHERE id = 'hadith';
 UPDATE library_sections SET name = '📜 السيرة والتاريخ الإسلامي', sort_order = 3 WHERE id = 'seerah-history';
-UPDATE library_sections SET name = '📿 الذكر والإتزان الإيماني', sort_order = 4 WHERE id = 'dhikr-balance';
+UPDATE library_sections SET name = '📿 الذكر والاتزان الإيماني', sort_order = 4 WHERE id = 'dhikr-balance';
 UPDATE library_sections SET name = '🧠 علم النفس الإسلامي والتنمية البشرية', sort_order = 5
 WHERE id = 'islamic-psychology-development';
 UPDATE library_sections SET name = '🌱 الطب التكميلي والتوعية الصحية', sort_order = 6
