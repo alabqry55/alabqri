@@ -49,7 +49,7 @@
 ## متطلبات Cloudflare قبل اختبار Preview
 1. ربط D1 باسم binding DB في بيئة Preview كما هو قائم.
 2. إنشاء Tigris bucket مخصص للكتب.
-3. إضافة Tigris binding باسم TIGRIS_BUCKET وTIGRIS_ACCESS_KEY_ID وTIGRIS_SECRET_ACCESS_KEY إلى Pages Preview.
+3. إضافة متغير Preview باسم TIGRIS_BUCKET واسم bucket، ومتغير TIGRIS_ACCESS_KEY_ID، وإضافة TIGRIS_SECRET_ACCESS_KEY كـ Secret. لا يوجد R2 binding.
 4. أخذ نسخة احتياطية من قاعدة Preview.
 5. مراجعة preflight ثم تطبيق migration 0011 على Preview فقط.
 6. تشغيل اختبارات الأمان والانحدار واختبار رفع/قراءة/تحميل الملفات.
@@ -57,7 +57,7 @@
 
 ## ما لم يُفعّل بعد
 - صلاحيات الأعضاء: لا يوجد في هذا التغيير افتراض بوجود نظام عضويات موثّق؛ لذلك كتب member غير عامة ومغلقة حتى ربط مزود الهوية والصلاحيات.
-- إعداد Tigris: يحتاج إنشاء bucket وربط TIGRIS_BUCKET وTIGRIS_ACCESS_KEY_ID وTIGRIS_SECRET_ACCESS_KEY في Pages Preview.
+- إعداد Tigris: يحتاج إنشاء bucket وإعداد TIGRIS_BUCKET وTIGRIS_ACCESS_KEY_ID وTIGRIS_SECRET_ACCESS_KEY كإعدادات Preview، مع حفظ المفتاح السري كـ Secret.
 - القراءة الداخلية: نقطة النهاية تبث PDF inline للمتصفح، وتتيح download=1 للتنزيل. عارض مخصص داخل الواجهة مرحلة لاحقة بعد التحقق من تجربة الأجهزة.
 - حذف الملفات القديمة من Tigris عند الاستبدال: مؤجل حتى إضافة مهمة تنظيف آمنة تمنع حذف كائن ما زال مرتبطًا بسجل صالح.
 
