@@ -75,4 +75,7 @@ test("book object storage uses Tigris S3-compatible adapter and never requires a
 test("book uploads enforce a storage ceiling below the Tigris free-tier allowance", () => {
   assert.ok(adminApi.includes("MAX_LIBRARY_STORAGE = 4 * 1024 * 1024 * 1024"));
   assert.ok(adminApi.includes("projectedBytes > MAX_LIBRARY_STORAGE"));
+  assert.ok(adminApi.includes("SELECT kind,size_bytes,storage_key FROM library_book_files WHERE book_id=?1"));
+  assert.ok(adminApi.includes("obsolete object cleanup failed"));
+  assert.ok(adminApi.includes("await env.DB.batch(statements);"));
 });
