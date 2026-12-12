@@ -104,9 +104,10 @@ export async function onRequest({ request, env }) {
       }
     }
     if (!existing && !uploads.some(item => item.kind === "pdf")) return json({ error: "يجب إرفاق ملف PDF عند إنشاء الكتاب." }, 400);
+    let currentFiles = { results: [] };
     if (uploads.length) {
       const usage = await env.DB.prepare("SELECT COALESCE(SUM(size_bytes),0) AS total_bytes FROM library_book_files").first();
-      const currentFiles = await env.DB.prepare("SELECT kind,size_bytes,storage_key FROM library_book_files WHERE book_id=?1").bind(id).all();
+      currentFiles = await env.DB.prepare("SELECT kind,size_bytes,storage_key FROM library_book_files WHERE book_id=?1").bind(id).all();
       const currentBookBytes = (currentFiles.results || []).reduce((sum,row) => sum + Number(row.size_bytes || 0),0);
       const replacing = new Set(uploads.map(item => item.kind));
       const retainedBytes = (currentFiles.results || []).filter(row => !replacing.has(row.kind)).reduce((sum,row) => sum + Number(row.size_bytes || 0),0);
