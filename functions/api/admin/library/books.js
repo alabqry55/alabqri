@@ -4,6 +4,7 @@ import { deleteTigrisObject, isTigrisConfigured, putTigrisObject } from "../../.
 const OWNER = "alabqry55";
 const MAX_PDF = 25 * 1024 * 1024;
 const MAX_COVER = 3 * 1024 * 1024;
+const MAX_LIBRARY_STORAGE = 4 * 1024 * 1024 * 1024;
 const json = (data, status = 200) => new Response(JSON.stringify(data), {
   status,
   headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff", "referrer-policy": "no-referrer" }
@@ -103,6 +104,16 @@ export async function onRequest({ request, env }) {
       }
     }
     if (!existing && !uploads.some(item => item.kind === "pdf")) return json({ error: "يجب إرفاق ملف PDF عند إنشاء الكتاب." }, 400);
+    if (uploads.length) {
+      const usage = await env.DB.prepare("SELECT COALESCE(SUM(size_bytes),0) AS total_bytes FROM library_book_files").first();
+      const currentFiles = await env.DB.prepare("SELECT kind,size_bytes FROM library_book_files WHERE book_id=?1").bind(id).all();
+      const currentBookBytes = (currentFiles.results || []).reduce((sum,row) => sum + Number(row.size_bytes || 0),0);
+      const replacing = new Set(uploads.map(item => item.kind));
+      const retainedBytes = (currentFiles.results || []).filter(row => !replacing.has(row.kind)).reduce((sum,row) => sum + Number(row.size_bytes || 0),0);
+      const incomingBytes = uploads.reduce((sum,item) => sum + item.file.size,0);
+      const projectedBytes = Number(usage?.total_bytes || 0) - currentBookBytes + retainedBytes + incomingBytes;
+      if (projectedBytes > MAX_LIBRARY_STORAGE) return json({ error: "تم بلوغ حد التخزين الوقائي للمكتبة (4 GiB) للحفاظ على الخطة المجانية." }, 413);
+    }
     const oldStatus = status === "published" ? "published" : "draft";
     const statements = [
       env.DB.prepare(
