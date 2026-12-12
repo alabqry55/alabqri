@@ -41,9 +41,9 @@ test("public listing exposes only published public books with cleared rights", (
 
 test("book file route hides restricted files and serves R2 objects without exposing keys", () => {
   assert.ok(fileApi.includes("readOwnerSession"));
-  assert.ok(fileApi.includes("env.BOOK_FILES.get(file.r2_key)"));
+  assert.ok(fileApi.includes("getTigrisObject(env,file.storage_key)"));
   assert.ok(fileApi.includes('if (!isPublic && owner?.login !== "alabqry55")'));
-  assert.equal(fileApi.includes("r2_key:"), false);
+  assert.equal(fileApi.includes("storage_key:"), false);
 });
 
 test("admin book writes require owner OAuth, same-origin multipart, and validated file signatures", () => {
@@ -54,4 +54,19 @@ test("admin book writes require owner OAuth, same-origin multipart, and validate
   assert.ok(adminApi.includes("crypto.subtle.digest"));
   assert.ok(adminApi.includes("MAX_PDF = 25 * 1024 * 1024"));
   assert.ok(adminApi.includes("لا يمكن نشر كتاب قبل توثيق الإذن أو الملكية العامة"));
+});
+
+
+test("book object storage uses Tigris S3-compatible adapter and never requires an R2 binding", async () => {
+  const storage = await readFile(new URL("../../functions/_lib/tigris-storage.js", import.meta.url), "utf8");
+  assert.ok(storage.includes('from "aws4fetch"'));
+  assert.ok(storage.includes('service: "s3"'));
+  assert.ok(storage.includes('region: "auto"'));
+  assert.ok(storage.includes("TIGRIS_ACCESS_KEY_ID"));
+  assert.ok(storage.includes("TIGRIS_SECRET_ACCESS_KEY"));
+  assert.ok(storage.includes("TIGRIS_BUCKET"));
+  assert.ok(storage.includes("https://")); 
+  assert.doesNotMatch(storage, /R2|BOOK_FILES/);
+  assert.doesNotMatch(adminApi, /BOOK_FILES|env\.BOOK_FILES/);
+  assert.doesNotMatch(fileApi, /BOOK_FILES|env\.BOOK_FILES/);
 });
