@@ -66,6 +66,10 @@
     .abq-library-mode-nav button[aria-pressed="true"]{border-color:#fff0bc;background:linear-gradient(135deg,#fff8e5 0%,#f2d27d 55%,#d9ad4d 100%);color:#082b62;box-shadow:inset 0 0 0 2px rgba(255,255,255,.34),0 0 0 2px rgba(247,219,146,.2),0 7px 18px rgba(0,0,0,.22)}
     @media(max-width:560px){.abq-library-shell{padding:.65rem;border-radius:19px}.abq-library-shell:before{inset:6px;border-radius:13px}.abq-library-hero{gap:.8rem;padding:.8rem .55rem 1rem}.abq-library-hero-mark{flex-basis:64px;width:64px;font-size:1.6rem}.abq-library-hero p{font-size:.82rem}.abq-library-mode-nav{grid-template-columns:1fr;padding:.6rem}.abq-library-mode-nav button{min-height:49px}}
 
+    /* Remove the oversized legacy pseudo-element that rendered as a blank blue disk. */
+    .abq-library-shell:after{content:none!important;display:none!important;width:0!important;height:0!important;box-shadow:none!important;border:0!important;background:transparent!important}
+
+
     /* Certificate-inspired ALABQRI identity: ivory, royal blue enamel and ornate gold */
     .abq-library-shell{position:relative;isolation:isolate;overflow:hidden;margin:1.1rem 0 1.25rem;padding:clamp(.85rem,2vw,1.4rem);border:5px double #c99524;border-radius:22px;background:linear-gradient(135deg,#fffdf4 0%,#f8f0d8 48%,#fffdf5 100%);box-shadow:0 12px 30px rgba(21,36,73,.16),inset 0 0 0 4px #fff,inset 0 0 0 6px rgba(197,148,31,.35)}
     .abq-library-shell:before{content:"";position:absolute;z-index:-1;inset:10px;border:1px solid #d9b34f;border-radius:13px;background:radial-gradient(circle at 0 0,rgba(212,165,48,.13),transparent 18%),radial-gradient(circle at 100% 0,rgba(212,165,48,.13),transparent 18%),radial-gradient(circle at 0 100%,rgba(212,165,48,.13),transparent 18%),radial-gradient(circle at 100% 100%,rgba(212,165,48,.13),transparent 18%);pointer-events:none}
