@@ -116,8 +116,8 @@ export async function onRequest({ request, env }) {
     for (const upload of uploads) {
       await putTigrisObject(env,upload.key,upload.checked.bytes,{contentType:upload.checked.mime,cacheControl:"private, no-store"});
       statements.push(env.DB.prepare(
-        "INSERT INTO library_book_files(id,book_id,kind,r2_key,mime_type,size_bytes,sha256,original_filename) VALUES(?1,?2,?3,?4,?5,?6,?7,?8) " +
-        "ON CONFLICT(book_id,kind) DO UPDATE SET id=excluded.id,r2_key=excluded.r2_key,mime_type=excluded.mime_type,size_bytes=excluded.size_bytes,sha256=excluded.sha256,original_filename=excluded.original_filename,created_at=CURRENT_TIMESTAMP"
+        "INSERT INTO library_book_files(id,book_id,kind,storage_key,mime_type,size_bytes,sha256,original_filename) VALUES(?1,?2,?3,?4,?5,?6,?7,?8) " +
+        "ON CONFLICT(book_id,kind) DO UPDATE SET id=excluded.id,storage_key=excluded.storage_key,mime_type=excluded.mime_type,size_bytes=excluded.size_bytes,sha256=excluded.sha256,original_filename=excluded.original_filename,created_at=CURRENT_TIMESTAMP"
       ).bind(crypto.randomUUID(),id,upload.kind,upload.key,upload.checked.mime,upload.file.size,upload.checked.sha256,cleanName(upload.file.name)));
     }
       await env.DB.batch(statements);
