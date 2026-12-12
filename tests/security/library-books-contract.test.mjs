@@ -39,7 +39,7 @@ test("public listing exposes only published public books with cleared rights", (
   assert.ok(publicApi.includes("b.rights_status IN ('authorized','public_domain')"));
 });
 
-test("book file route hides restricted files and serves R2 objects without exposing keys", () => {
+test("book file route hides restricted files and serves Tigris objects without exposing keys", () => {
   assert.ok(fileApi.includes("readOwnerSession"));
   assert.ok(fileApi.includes("getTigrisObject(env,file.storage_key)"));
   assert.ok(fileApi.includes('if (!isPublic && owner?.login !== "alabqry55")'));
