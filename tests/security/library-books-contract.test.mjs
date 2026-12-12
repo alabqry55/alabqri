@@ -70,3 +70,9 @@ test("book object storage uses Tigris S3-compatible adapter and never requires a
   assert.doesNotMatch(adminApi, /BOOK_FILES|env\.BOOK_FILES/);
   assert.doesNotMatch(fileApi, /BOOK_FILES|env\.BOOK_FILES/);
 });
+
+
+test("book uploads enforce a storage ceiling below the Tigris free-tier allowance", () => {
+  assert.ok(adminApi.includes("MAX_LIBRARY_STORAGE = 4 * 1024 * 1024 * 1024"));
+  assert.ok(adminApi.includes("projectedBytes > MAX_LIBRARY_STORAGE"));
+});
