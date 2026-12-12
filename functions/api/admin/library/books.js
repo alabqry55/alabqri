@@ -106,7 +106,7 @@ export async function onRequest({ request, env }) {
     if (!existing && !uploads.some(item => item.kind === "pdf")) return json({ error: "يجب إرفاق ملف PDF عند إنشاء الكتاب." }, 400);
     if (uploads.length) {
       const usage = await env.DB.prepare("SELECT COALESCE(SUM(size_bytes),0) AS total_bytes FROM library_book_files").first();
-      const currentFiles = await env.DB.prepare("SELECT kind,size_bytes FROM library_book_files WHERE book_id=?1").bind(id).all();
+      const currentFiles = await env.DB.prepare("SELECT kind,size_bytes,storage_key FROM library_book_files WHERE book_id=?1").bind(id).all();
       const currentBookBytes = (currentFiles.results || []).reduce((sum,row) => sum + Number(row.size_bytes || 0),0);
       const replacing = new Set(uploads.map(item => item.kind));
       const retainedBytes = (currentFiles.results || []).filter(row => !replacing.has(row.kind)).reduce((sum,row) => sum + Number(row.size_bytes || 0),0);
@@ -132,6 +132,10 @@ export async function onRequest({ request, env }) {
       ).bind(crypto.randomUUID(),id,upload.kind,upload.key,upload.checked.mime,upload.file.size,upload.checked.sha256,cleanName(upload.file.name)));
     }
       await env.DB.batch(statements);
+      const replacedKinds = new Set(uploads.map(item => item.kind));
+      const obsoleteKeys = (currentFiles.results || []).filter(row => replacedKinds.has(row.kind) && row.storage_key).map(row => row.storage_key);
+      const cleanup = await Promise.allSettled(obsoleteKeys.map(key => deleteTigrisObject(env,key)));
+      for (const result of cleanup) if (result.status === "rejected") console.error("[admin-library-books] obsolete object cleanup failed", result.reason);
     } catch (error) {
       await Promise.all(uploads.map(upload => deleteTigrisObject(env,upload.key).catch(() => null)));
       throw error;
