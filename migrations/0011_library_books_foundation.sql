@@ -50,7 +50,7 @@ CREATE TABLE IF NOT EXISTS library_book_files (
   id TEXT PRIMARY KEY,
   book_id TEXT NOT NULL REFERENCES library_books(id) ON DELETE CASCADE,
   kind TEXT NOT NULL CHECK (kind IN ('pdf','cover')),
-  r2_key TEXT NOT NULL UNIQUE,
+  storage_key TEXT NOT NULL UNIQUE,
   mime_type TEXT NOT NULL,
   size_bytes INTEGER NOT NULL CHECK (size_bytes > 0),
   sha256 TEXT NOT NULL,
