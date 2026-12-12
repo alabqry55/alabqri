@@ -78,4 +78,5 @@ test("book uploads enforce a storage ceiling below the Tigris free-tier allowanc
   assert.ok(adminApi.includes("SELECT kind,size_bytes,storage_key FROM library_book_files WHERE book_id=?1"));
   assert.ok(adminApi.includes("obsolete object cleanup failed"));
   assert.ok(adminApi.includes("await env.DB.batch(statements);"));
+  assert.ok(adminApi.includes("let currentFiles = { results: [] };"), "metadata-only edits must not reference an uninitialized upload query result");
 });
