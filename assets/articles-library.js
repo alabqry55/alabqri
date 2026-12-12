@@ -1311,4 +1311,13 @@
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init, { once: true });
   else init();
 })();
+// Load the independent books-and-references sub-library after the article renderer.
+(function loadBooksLibrary() {
+  if (document.querySelector('script[data-abq-books-library="true"]')) return;
+  const script = document.createElement("script");
+  script.src = "/assets/books-library.js?v=20261211-1";
+  script.async = true;
+  script.dataset.abqBooksLibrary = "true";
+  document.head.appendChild(script);
+})();
 // Production redeploy trigger: preserve behavior; verify Cloudflare Pages publishes main.
