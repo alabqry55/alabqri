@@ -59,13 +59,17 @@ test("admin book writes require owner OAuth, same-origin multipart, and validate
 
 test("book object storage uses Tigris S3-compatible adapter and never requires an R2 binding", async () => {
   const storage = await readFile(new URL("../../functions/_lib/tigris-storage.js", import.meta.url), "utf8");
-  assert.ok(storage.includes('from "aws4fetch"'));
-  assert.ok(storage.includes('service: "s3"'));
-  assert.ok(storage.includes('region: "auto"'));
+  assert.doesNotMatch(storage, /from ["\x27]aws4fetch["\x27]/);
+  assert.ok(storage.includes('const SERVICE = "s3"'));
+  assert.ok(storage.includes('const REGION = "auto"'));
   assert.ok(storage.includes("TIGRIS_ACCESS_KEY_ID"));
   assert.ok(storage.includes("TIGRIS_SECRET_ACCESS_KEY"));
   assert.ok(storage.includes("TIGRIS_BUCKET"));
-  assert.ok(storage.includes("https://")); 
+  assert.ok(storage.includes("https://"));
+  assert.ok(storage.includes("AWS4-HMAC-SHA256"));
+  assert.ok(storage.includes("crypto.subtle"));
+  const packageJson = JSON.parse(await readFile(new URL("../../package.json", import.meta.url), "utf8"));
+  assert.equal(packageJson.dependencies.aws4fetch, undefined); 
   assert.doesNotMatch(storage, /R2|BOOK_FILES/);
   assert.doesNotMatch(adminApi, /BOOK_FILES|env\.BOOK_FILES/);
   assert.doesNotMatch(fileApi, /BOOK_FILES|env\.BOOK_FILES/);
