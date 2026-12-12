@@ -1,4 +1,5 @@
 import { readOwnerSession } from "../../../_lib/admin-auth.js";
+import { deleteTigrisObject, isTigrisConfigured, putTigrisObject } from "../../../_lib/tigris-storage.js";
 
 const OWNER = "alabqry55";
 const MAX_PDF = 25 * 1024 * 1024;
@@ -31,7 +32,7 @@ export async function onRequest({ request, env }) {
   if (request.method !== "GET" && request.method !== "POST") return json({ error: "Method not allowed." }, 405);
   const owner = await readOwnerSession(request, env);
   if (!owner || owner.login !== OWNER) return json({ error: "Unauthorized." }, 401);
-  if (!env.DB || !env.BOOK_FILES) return json({ error: "يلزم إعداد D1 وR2 binding باسم BOOK_FILES في بيئة Pages." }, 503);
+  if (!env.DB || !isTigrisConfigured(env)) return json({ error: "يلزم إعداد D1 ومفاتيح Tigris واسم الحاوية في بيئة Pages Preview." }, 503);
 
   if (request.method === "GET") {
     try {
@@ -113,7 +114,7 @@ export async function onRequest({ request, env }) {
     ];
     try {
     for (const upload of uploads) {
-      await env.BOOK_FILES.put(upload.key,upload.checked.bytes,{httpMetadata:{contentType:upload.checked.mime,cacheControl:"private, no-store"}});
+      await putTigrisObject(env,upload.key,upload.checked.bytes,{contentType:upload.checked.mime,cacheControl:"private, no-store"});
       statements.push(env.DB.prepare(
         "INSERT INTO library_book_files(id,book_id,kind,r2_key,mime_type,size_bytes,sha256,original_filename) VALUES(?1,?2,?3,?4,?5,?6,?7,?8) " +
         "ON CONFLICT(book_id,kind) DO UPDATE SET id=excluded.id,r2_key=excluded.r2_key,mime_type=excluded.mime_type,size_bytes=excluded.size_bytes,sha256=excluded.sha256,original_filename=excluded.original_filename,created_at=CURRENT_TIMESTAMP"
@@ -121,7 +122,7 @@ export async function onRequest({ request, env }) {
     }
       await env.DB.batch(statements);
     } catch (error) {
-      await Promise.all(uploads.map(upload => env.BOOK_FILES.delete(upload.key).catch(() => null)));
+      await Promise.all(uploads.map(upload => deleteTigrisObject(env,upload.key).catch(() => null)));
       throw error;
     }
     return json({ ok: true, id, created: !existing, updated: Boolean(existing), uploaded: uploads.map(item => item.kind), verified: true });
