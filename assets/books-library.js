@@ -404,7 +404,7 @@
           existing.appendChild(item);
         });
         admin.appendChild(existing);
-      }catch(_){ /* owner workspace is hidden when the owner session or R2 binding is unavailable */ }
+      }catch(_){ /* owner workspace is hidden when the owner session or Tigris storage is unavailable */ }
     }
     async function reloadPublic() {
       const response=await fetch("/api/library/books",{headers:{Accept:"application/json"},credentials:"same-origin",cache:"no-store"});
