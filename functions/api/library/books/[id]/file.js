@@ -1,4 +1,5 @@
 import { readOwnerSession } from "../../../../_lib/admin-auth.js";
+import { getTigrisObject, isTigrisConfigured } from "../../../../_lib/tigris-storage.js";
 
 const json = (data, status = 200) => new Response(JSON.stringify(data), {
   status,
@@ -7,7 +8,7 @@ const json = (data, status = 200) => new Response(JSON.stringify(data), {
 
 export async function onRequest({ request, env, params }) {
   if (request.method !== "GET" && request.method !== "HEAD") return json({ error: "Method not allowed." }, 405);
-  if (!env.DB || !env.BOOK_FILES) return json({ error: "Book file storage is not configured." }, 503);
+  if (!env.DB || !isTigrisConfigured(env)) return json({ error: "Book file storage is not configured." }, 503);
   const id = String(params?.id || "");
   if (!/^[A-Za-z0-9_-]{1,80}$/.test(id)) return json({ error: "Invalid book ID." }, 400);
   const kind = new URL(request.url).searchParams.get("kind") || "pdf";
@@ -22,10 +23,10 @@ export async function onRequest({ request, env, params }) {
       (book.rights_status === "authorized" || book.rights_status === "public_domain");
     if (!isPublic && owner?.login !== "alabqry55") return json({ error: "Not found." }, 404);
     const file = await env.DB.prepare(
-      "SELECT r2_key,mime_type,original_filename FROM library_book_files WHERE book_id=?1 AND kind=?2"
+      "SELECT storage_key,mime_type,original_filename FROM library_book_files WHERE book_id=?1 AND kind=?2"
     ).bind(id, kind).first();
     if (!file) return json({ error: "File not found." }, 404);
-    const object = await env.BOOK_FILES.get(file.r2_key);
+    const object = await getTigrisObject(env,file.storage_key);
     if (!object) return json({ error: "Stored file not found." }, 404);
     const headers = new Headers();
     headers.set("Content-Type", file.mime_type);
