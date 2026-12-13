@@ -9501,6 +9501,99 @@ html body footer.abq-footer-unified-frame > .container{
 }
 </style>
 <link rel="stylesheet" href="/assets/tasbih-library.css">
+
+<!-- ALABQRI MOBILE PARITY PATCH — preserve desktop content on phone; adapt layout only -->
+<style id="alabqri-mobile-content-parity-20261211">
+/* Responsive parity: preserve the actual homepage hero and its content on small screens. */
+@media (max-width: 767px) {
+  #home .abq-home-live-hero {
+    display:block !important;
+    width:100% !important;
+    max-width:100% !important;
+    height:auto !important;
+    min-height:0 !important;
+    max-height:none !important;
+    aspect-ratio:auto !important;
+    margin-inline:auto !important;
+    padding:5px !important;
+    box-sizing:border-box !important;
+    overflow:hidden !important;
+  }
+  #home .abq-home-live-hero .abq-main-hero-image {
+    display:block !important;
+    width:100% !important;
+    max-width:100% !important;
+    height:auto !important;
+    min-height:0 !important;
+    max-height:none !important;
+    object-fit:contain !important;
+    object-position:center center !important;
+    margin:0 auto !important;
+  }
+  #home .abq-hero-visitor-welcome,
+  #home .abq-hero-welcome,
+  #home .abq-audio-welcome-row {
+    display:block !important;
+    width:100% !important;
+    max-width:100% !important;
+    height:auto !important;
+    min-width:0 !important;
+    white-space:normal !important;
+    overflow:visible !important;
+    box-sizing:border-box !important;
+  }
+  #home .abq-hero-welcome,
+  #home .abq-hero-welcome strong,
+  #home .abq-hero-welcome span {
+    white-space:normal !important;
+    overflow-wrap:anywhere !important;
+    word-break:normal !important;
+    line-height:1.8 !important;
+  }
+  /* Use the same canonical contact/services content on mobile and desktop. */
+  #home .abq-home-contact-mobile-only {
+    display:none !important;
+  }
+  #home #abq-home-contact-desktop-host {
+    display:block !important;
+    width:100% !important;
+    max-width:100% !important;
+    min-width:0 !important;
+    margin:1rem 0 1.25rem !important;
+    padding:.7rem !important;
+    box-sizing:border-box !important;
+    overflow:visible !important;
+  }
+  #home #abq-home-contact-desktop-host :where(.abq-contact-premium-card,.abq-contact-doctor-card,.abq-contact-linktree-card,.abq-contact-info-card) {
+    width:100% !important;
+    max-width:100% !important;
+    min-width:0 !important;
+    box-sizing:border-box !important;
+  }
+  #home #stats-bar {
+    grid-template-columns:repeat(2,minmax(0,1fr)) !important;
+    gap:.55rem !important;
+  }
+  #home #stats-bar .abq-stat-card {
+    min-width:0 !important;
+    width:100% !important;
+    box-sizing:border-box !important;
+  }
+  #home, #home section, #home article, #home .grid,
+  .tab-content, .tab-content > section {
+    min-width:0 !important;
+    max-width:100% !important;
+    box-sizing:border-box !important;
+  }
+  #home img, .tab-content img {
+    max-width:100%;
+    height:auto;
+  }
+  #home :where(h1,h2,h3,h4,p,a,button,span) {
+    overflow-wrap:anywhere;
+  }
+}
+</style>
 </head>
 <body class="min-h-screen flex flex-col">
 
