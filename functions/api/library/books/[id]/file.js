@@ -1,5 +1,6 @@
 import { readOwnerSession } from "../../../../_lib/admin-auth.js";
 import { getTigrisObject, isTigrisConfigured } from "../../../../_lib/tigris-storage.js";
+import { buildContentDisposition } from "../../../../_lib/content-disposition.js";
 
 const json = (data, status = 200) => new Response(JSON.stringify(data), {
   status,
@@ -33,9 +34,9 @@ export async function onRequest({ request, env, params }) {
     headers.set("X-Content-Type-Options", "nosniff");
     headers.set("Cache-Control", isPublic ? "public, max-age=300" : "private, no-store");
     headers.set("Content-Length", String(object.size));
-    const filename = String(file.original_filename || (kind === "pdf" ? "book.pdf" : "cover")).replace(/[\r\n"\\]/g, "_").slice(0,120);
+    const filename = file.original_filename || (kind === "pdf" ? "book.pdf" : "cover");
     const download = new URL(request.url).searchParams.get("download") === "1";
-    headers.set("Content-Disposition", (kind === "pdf" && download ? "attachment" : "inline") + '; filename="' + filename + '"');
+    headers.set("Content-Disposition", buildContentDisposition(filename, kind === "pdf" && download ? "attachment" : "inline"));
     if (object.httpEtag) headers.set("ETag", object.httpEtag);
     return new Response(request.method === "HEAD" ? null : object.body, { status: 200, headers });
   } catch (error) {
