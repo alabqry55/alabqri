@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { Script } from "node:vm";
+import { buildContentDisposition } from "../../functions/_lib/content-disposition.js";
 
 const migration = await readFile(new URL("../../migrations/0011_library_books_foundation.sql", import.meta.url), "utf8");
 const publicApi = await readFile(new URL("../../functions/api/library/books.js", import.meta.url), "utf8");
@@ -83,4 +84,16 @@ test("book uploads enforce a storage ceiling below the Tigris free-tier allowanc
   assert.ok(adminApi.includes("obsolete object cleanup failed"));
   assert.ok(adminApi.includes("await env.DB.batch(statements);"));
   assert.ok(adminApi.includes("let currentFiles = { results: [] };"), "metadata-only edits must not reference an uninitialized upload query result");
+});
+
+
+test("book downloads encode Arabic filenames with RFC 5987 and sanitize header injection", () => {
+  const header = buildContentDisposition("كتاب العبقري.pdf", "attachment");
+  assert.ok(header.startsWith('attachment; filename="'));
+  assert.ok(header.includes("filename*=UTF-8''"));
+  assert.ok(header.includes("%D9%83%D8%AA%D8%A7%D8%A8"));
+  assert.doesNotMatch(header.split("; ")[1], /[^\x20-\x7E]/);
+  const injected = buildContentDisposition('book\r\nX-Evil: yes/ملف.pdf', "attachment");
+  assert.doesNotMatch(injected, /[\r\n]/);
+  assert.ok(injected.includes("filename*=UTF-8''"));
 });
