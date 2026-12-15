@@ -43,8 +43,18 @@ function normalizeDraft(input) {
       (typeof input.scheduledAt !== "string" || input.scheduledAt.length > 40 ||
        !/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(?::\\d{2}(?:\\.\\d{1,3})?)?(?:Z|[+-]\\d{2}:?\\d{2})$/.test(input.scheduledAt) ||
        !Number.isFinite(Date.parse(input.scheduledAt)))) return null;
+  const taxonomyFields = {
+    primary_section_id: input.primary_section_id == null ? "" : input.primary_section_id,
+    primary_specialty_id: input.primary_specialty_id == null ? null : input.primary_specialty_id,
+    content_type_id: input.content_type_id == null ? "" : input.content_type_id,
+    requires_scientific_review: input.requires_scientific_review === true
+  };
+  if (!boundedString(taxonomyFields.primary_section_id, 80) ||
+      (taxonomyFields.primary_specialty_id !== null && !boundedString(taxonomyFields.primary_specialty_id, 80)) ||
+      !boundedString(taxonomyFields.content_type_id, 80)) return null;
   return {
     id,
+    ...taxonomyFields,
     title: input.title || "",
     category: input.category || "",
     date: input.date || "",
