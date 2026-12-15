@@ -1199,6 +1199,7 @@
             requires_scientific_review: scientificReviewInput.checked
           };
           let saveResponseStatus = 0;
+          let classificationSaved = false;
           try {
             const response = await fetch("/api/articles", {
               method:"POST",
@@ -1233,6 +1234,7 @@
             if (!classificationResponse.ok || !classificationResult.ok) {
               throw new Error("تم حفظ المقال كمسودة خاصة، لكن لم يكتمل التصنيف: " + (classificationResult.error || "تحقق من اختيار القسم ونوع المحتوى."));
             }
+            classificationSaved = true;
             editorStatus.textContent = "تم حفظ المقال وتصنيفه؛ وهو الآن بانتظار المراجعة والاعتماد، ولن يظهر للعامة.";
             const refreshed = await fetch("/api/articles", {headers:{"Accept":"application/json"},credentials:"same-origin",cache:"no-store"});
             const refreshedData = await refreshed.json().catch(()=>({}));
@@ -1265,7 +1267,7 @@
                     saved.content === article.content &&
                     (saved.scheduled_at || null) === (article.scheduledAt || null)
                   );
-                if (confirmed) {
+                if (confirmed && classificationSaved) {
                   articles = filterUniqueArticles(checkData.articles);
                   editForm.hidden = true;
                   render();
