@@ -257,7 +257,7 @@ export async function onRequest({request, env}) {
           VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,CURRENT_TIMESTAMP)
           ON CONFLICT(id) DO UPDATE SET title=excluded.title,category=excluded.category,date=excluded.date,excerpt=excluded.excerpt,content=excluded.content,scheduled_at=excluded.scheduled_at,tags_json=excluded.tags_json,seo_title=excluded.seo_title,seo_description=excluded.seo_description,seo_keywords=excluded.seo_keywords,canonical_url=excluded.canonical_url,og_image=excluded.og_image,updated_at=CURRENT_TIMESTAMP`)
           .bind(String(a.id),a.title.trim(),a.category,a.date,a.excerpt,a.content,scheduledAt,JSON.stringify(metadata.tags),metadata.seoTitle,metadata.seoDescription,metadata.seoKeywords,metadata.canonicalUrl,metadata.ogImage),
-        env.DB.prepare("INSERT INTO article_workflow(article_id,state,requires_scientific_review,note) VALUES(?1,'pending_editorial_review',0,'article-save: awaiting editorial review') ON CONFLICT(article_id) DO UPDATE SET state=CASE WHEN article_workflow.state IN ('draft','needs_editorial_revision','pending_editorial_review') THEN 'pending_editorial_review' ELSE article_workflow.state END,version=article_workflow.version+1,updated_at=CURRENT_TIMESTAMP")
+        env.DB.prepare("INSERT INTO article_workflow(article_id,state,requires_scientific_review,note) VALUES(?1,'pending_editorial_review',0,'article-save: awaiting editorial review') ON CONFLICT(article_id) DO UPDATE SET state='pending_editorial_review',version=article_workflow.version+1,approver=NULL,published_by=NULL,published_at=NULL,editorial_reviewer=NULL,scientific_reviewer=NULL,updated_at=CURRENT_TIMESTAMP")
           .bind(String(a.id)),
         env.DB.prepare("INSERT INTO article_admin_audit(actor,action,article_id,details) VALUES(?1,?2,?3,?4)")
           .bind(ownerSession.login,"save_pending_review",String(a.id),String(scheduledAt || "no-schedule").slice(0,500))
@@ -345,6 +345,14 @@ export async function onRequest({request, env}) {
     if (body.action === "delete") {
       if (!validId(String(body.id||""))) return json({error:"Invalid article id."},400);
       const targetArticle = await env.DB.prepare("SELECT id,title FROM articles WHERE id=?1").bind(String(body.id)).first();
+      if (targetArticle) {
+        const protectedRow = await env.DB.prepare(
+          "SELECT (SELECT COUNT(*) FROM library_article_classification WHERE article_id=?1) + (SELECT COUNT(*) FROM article_workflow WHERE article_id=?1) AS references_count"
+        ).bind(String(body.id)).first();
+        if (Number(protectedRow?.references_count || 0) > 0) {
+          return json({error:"هذا المقال مرتبط بسجل تصنيف أو مراجعة؛ لا يُسمح بحذفه نهائيًا. استخدم سحب المقال من النشر مع الاحتفاظ بسجل المراجعة.",code:"ARTICLE_HAS_GOVERNANCE_HISTORY"},409);
+        }
+      }
       await env.DB.batch([
         env.DB.prepare("DELETE FROM articles WHERE id=?1").bind(String(body.id)),
         env.DB.prepare("INSERT INTO article_admin_audit(actor,action,article_id,details) VALUES(?1,?2,?3,?4)")
