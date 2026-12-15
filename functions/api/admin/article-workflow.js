@@ -112,8 +112,8 @@ async function transition(db, actor, body) {
     // Approval after scientific review is recorded below; the transition itself is permitted.
   }
   const result = await db.prepare(
-    "UPDATE article_workflow SET state=?1, version=version+1, note=?2, updated_at=CURRENT_TIMESTAMP WHERE article_id=?3 AND version=?4"
-  ).bind(toState, note, articleId, expectedVersion).run();
+    "UPDATE article_workflow SET state=?1, version=version+1, note=?2, editorial_reviewer=CASE WHEN ?5='pending_editorial_review' THEN ?6 ELSE editorial_reviewer END, scientific_reviewer=CASE WHEN ?5='pending_scientific_review' THEN ?6 ELSE scientific_reviewer END, approver=CASE WHEN ?1='approved' THEN ?6 ELSE approver END, updated_at=CURRENT_TIMESTAMP WHERE article_id=?3 AND version=?4"
+  ).bind(toState, note, articleId, expectedVersion, current.state, actor).run();
   if (!result.success || result.meta?.changes !== 1) return json({ error: "تعذر حفظ القرار بسبب تعارض متزامن." }, 409);
   const currentClassificationStatus = toState === "approved" ? "approved" :
     toState === "needs_scientific_revision" ? "needs_scientific_review" :
@@ -137,11 +137,12 @@ async function publish(db, actor, body) {
   if (!article) return json({ error: "المقال غير موجود." }, 404);
   const nextState = scheduledAt ? "approved" : "published";
   const batch = await db.batch([
-    db.prepare("UPDATE articles SET scheduled_at=?1,updated_at=CURRENT_TIMESTAMP WHERE id=?2").bind(scheduledAt, articleId),
-    db.prepare("UPDATE article_workflow SET state=?1,scheduled_at=?2,published_by=?3,published_at=CASE WHEN ?1='published' THEN CURRENT_TIMESTAMP ELSE published_at END,version=version+1,updated_at=CURRENT_TIMESTAMP WHERE article_id=?4 AND version=?5")
-      .bind(nextState, scheduledAt, actor, articleId, expectedVersion)
+    db.prepare("UPDATE article_workflow SET state=?1,scheduled_at=?2,published_by=?3,published_at=CASE WHEN ?1='published' THEN CURRENT_TIMESTAMP ELSE published_at END,version=version+1,updated_at=CURRENT_TIMESTAMP WHERE article_id=?4 AND version=?5 AND state='approved'")
+      .bind(nextState, scheduledAt, actor, articleId, expectedVersion),
+    db.prepare("UPDATE articles SET scheduled_at=?1,updated_at=CURRENT_TIMESTAMP WHERE id=?2 AND EXISTS (SELECT 1 FROM article_workflow w WHERE w.article_id=articles.id AND w.state=?3 AND w.version=?4)")
+      .bind(scheduledAt, articleId, nextState, expectedVersion + 1)
   ]);
-  if (batch[1]?.meta?.changes !== 1) return json({ error: "تعارض أثناء النشر؛ أعد تحميل الحالة." }, 409);
+  if (batch[0]?.meta?.changes !== 1 || batch[1]?.meta?.changes !== 1) return json({ error: "تعارض أثناء النشر؛ أعد تحميل الحالة." }, 409);
   await audit(db, actor, articleId, scheduledAt ? "schedule" : "publish", "approved", nextState, "");
   return json({ ok: true, articleId, state: nextState, scheduledAt });
 }
