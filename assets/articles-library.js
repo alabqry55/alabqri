@@ -1388,7 +1388,11 @@
             seoKeywords: editForm.elements.seoKeywords.value.trim(),
             canonicalUrl: editForm.elements.canonicalUrl.value.trim(),
             ogImage: editForm.elements.ogImage.value.trim(),
-            scheduledAt: editForm.elements.scheduledAt.value ? new Date(editForm.elements.scheduledAt.value).toISOString() : null
+            scheduledAt: editForm.elements.scheduledAt.value ? new Date(editForm.elements.scheduledAt.value).toISOString() : null,
+            primary_section_id: classificationSectionField.select.value,
+            primary_specialty_id: classificationSpecialtyField.select.value || null,
+            content_type_id: classificationTypeField.select.value,
+            requires_scientific_review: scientificReviewInput.checked
           };
           draftButton.disabled = true;
           draftButton.textContent = "جارٍ حفظ المسودة...";
