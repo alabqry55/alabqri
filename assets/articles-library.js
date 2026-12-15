@@ -826,7 +826,7 @@
               method:"POST", headers:{"Content-Type":"application/json","Accept":"application/json"},
               credentials:"same-origin",
               body:JSON.stringify(toState === "publish"
-                ? {action:"publish",articleId:article.article_id,scheduledAt:null,expectedVersion:article.version}
+                ? {action:"publish",articleId:article.article_id,scheduledAt:article.scheduled_at || null,expectedVersion:article.version}
                 : {action:"transition",articleId:article.article_id,toState,note:"قرار مالك المنصة من لوحة المراجعة.",expectedVersion:article.version}),
               cache:"no-store"
             });
@@ -878,7 +878,7 @@
               } else if (article.state === "needs_scientific_revision") {
                 actions.appendChild(workspaceAction("إعادة للمراجعة العلمية",button=>performWorkflowAction(article,button,"pending_scientific_review"),true));
               } else if (article.state === "approved") {
-                actions.appendChild(workspaceAction("نشر الآن بعد الاعتماد",button=>performWorkflowAction(article,button,"publish"),true));
+                actions.appendChild(workspaceAction(article.scheduled_at ? "تأكيد الجدولة بعد الاعتماد" : "نشر الآن بعد الاعتماد",button=>performWorkflowAction(article,button,"publish"),true));
               }
               if (actions.childNodes.length) item.appendChild(actions);
               workspacePanel.appendChild(item);
