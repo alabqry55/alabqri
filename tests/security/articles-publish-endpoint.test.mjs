@@ -29,9 +29,11 @@ async function ownerCookie() {
 
 function mockDb() {
   const statements = [];
+  const auditActions = [];
   const articles = new Map();
   return {
     statements,
+    auditActions,
     articles,
     prepare(sql) {
       const statement = {
@@ -56,6 +58,7 @@ function mockDb() {
     async batch(batch) {
       for (const item of batch) {
         statements.push(item.sql);
+        if (item.sql.startsWith("INSERT INTO article_admin_audit(")) auditActions.push(item.values[1]);
         if (item.sql.startsWith("INSERT INTO articles(")) {
           const v = item.values;
           articles.set(String(v[0]), {
@@ -129,7 +132,7 @@ test("owner publishing inserts and verifies new articles without DDL or delete s
   assert.ok(db.statements.every(sql => !/^\s*(CREATE|ALTER|DROP|DELETE)\b/i.test(sql)), db.statements.join("\n"));
 });
 
-test("publishing endpoint accepts multiple immediate articles in one batch", async () => {
+test("legacy bulk endpoint queues immediate articles for editorial review instead of publishing", async () => {
   const db = mockDb();
   const batch = [1, 2, 3].map(index => ({
     ...article, id: "article-immediate-" + index, title: "مقال فوري اختباري " + index
@@ -147,10 +150,15 @@ test("publishing endpoint accepts multiple immediate articles in one batch", asy
   assert.equal(result.ok, true);
   assert.equal(result.verified, true);
   assert.equal(result.saved, 3);
-  assert.deepEqual(result.immediatePublishedIds, batch.map(item => item.id));
+  assert.deepEqual(result.immediatePublishedIds, []);
+  assert.equal(result.immediatePublished, null);
+  assert.deepEqual(result.pendingReviewIds, batch.map(item => item.id));
   for (const item of batch) assert.equal(db.articles.get(item.id).scheduled_at, null);
   assert.equal(db.statements.filter(sql => sql.startsWith("INSERT INTO articles(")).length, 3);
+  assert.equal(db.statements.filter(sql => sql.startsWith("INSERT INTO article_workflow(")).length, 3);
   assert.equal(db.statements.filter(sql => sql.startsWith("INSERT INTO article_admin_audit(")).length, 3);
+  assert.ok(db.statements.filter(sql => sql.startsWith("INSERT INTO article_workflow(")).every(sql => sql.includes("pending_editorial_review")));
+  assert.deepEqual(db.auditActions, ["save_pending_review", "save_pending_review", "save_pending_review"]);
   assert.ok(db.statements.every(sql => !/^\\s*(CREATE|ALTER|DROP|DELETE)\\b/i.test(sql)), db.statements.join("\\n"));
 });
 

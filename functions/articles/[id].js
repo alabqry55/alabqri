@@ -67,6 +67,18 @@ export async function onRequest({request, env, params}) {
       return page(404,"المقال غير متاح حاليًا","هذا المقال غير منشور للعامة حتى الآن.");
     }
   }
+  // Once the governance migration is installed, every public article must have
+  // an explicit approved/published workflow state. Missing rows fail closed.
+  try {
+    const workflow = await env.DB.prepare("SELECT state FROM article_workflow WHERE article_id=?1").bind(String(article.id)).first();
+    if (!workflow || !["approved","published"].includes(String(workflow.state))) {
+      return page(404,"المقال غير متاح حاليًا","هذا المقال لم يستكمل المراجعة والاعتماد المطلوبين للنشر.");
+    }
+  } catch (workflowError) {
+    if (!/no such table:\s*article_workflow/i.test(String(workflowError?.message || workflowError))) {
+      return page(503,"تعذر التحقق من اعتماد المقال","تعذر التحقق من حالة المراجعة حاليًا.");
+    }
+  }
   let tags=[];
   try { tags=Array.isArray(article.tags_json)?article.tags_json:JSON.parse(article.tags_json || "[]"); } catch (_) {}
   if (!Array.isArray(tags)) tags=[];
