@@ -945,6 +945,49 @@
         });
         editCategory.classList.add("abq-editor-control");
         editCategoryWrap.appendChild(editCategory);
+        const makeTaxonomySelect = (labelText, name, rows, placeholder) => {
+          const wrap = el("label", "abq-editor-field");
+          wrap.appendChild(el("span", "", labelText));
+          const select = el("select", "abq-editor-control");
+          select.name = name;
+          const first = el("option", "", placeholder);
+          first.value = "";
+          select.appendChild(first);
+          (rows || []).filter(item => item.active !== 0).forEach(item => {
+            const option = el("option", "", item.name || item.id);
+            option.value = item.id;
+            select.appendChild(option);
+          });
+          wrap.appendChild(select);
+          return { wrap, select };
+        };
+        const classificationSectionField = makeTaxonomySelect("معرّف القسم المعتمد", "primary_section_id", taxonomy?.sections || [], "اختر القسم");
+        const classificationSpecialtyField = makeTaxonomySelect("التخصص الفرعي (اختياري)", "primary_specialty_id", [], "دون تخصص فرعي");
+        const classificationTypeField = makeTaxonomySelect("نوع المحتوى", "content_type_id", taxonomy?.contentTypes || [], "اختر نوع المحتوى");
+        const scientificReviewWrap = el("label", "abq-editor-field");
+        const scientificReviewInput = el("input");
+        scientificReviewInput.type = "checkbox";
+        scientificReviewInput.name = "requiresScientificReview";
+        scientificReviewWrap.append(scientificReviewInput, el("span", "", "يتطلب مراجعة علمية متخصصة"));
+        classificationSectionField.select.addEventListener("change", () => {
+          const sectionId = classificationSectionField.select.value;
+          const specialties = (taxonomy?.specialties || []).filter(item => item.active !== 0 && String(item.primary_section_id) === String(sectionId));
+          classificationSpecialtyField.select.replaceChildren(el("option", "", "دون تخصص فرعي"));
+          classificationSpecialtyField.select.options[0].value = "";
+          specialties.forEach(item => {
+            const option = el("option", "", item.name || item.id);
+            option.value = item.id;
+            classificationSpecialtyField.select.appendChild(option);
+          });
+        });
+        const populateClassificationFields = article => {
+          const classification = classificationsByArticle.get(String(article?.id || "")) || {};
+          classificationSectionField.select.value = classification.primary_section_id || "";
+          classificationSectionField.select.dispatchEvent(new Event("change"));
+          classificationSpecialtyField.select.value = classification.primary_specialty_id || "";
+          classificationTypeField.select.value = classification.content_type_id || "";
+          scientificReviewInput.checked = article?.requires_scientific_review === 1 || article?.requires_scientific_review === true;
+        };
         const scheduleWrap = el("label");
         scheduleWrap.style.cssText = "display:block;margin:.7rem 0;font-weight:700";
         scheduleWrap.appendChild(el("span", "", "موعد النشر المجدول (بتوقيت جهازك / القاهرة)"));
@@ -958,6 +1001,11 @@
           el("p", "abq-editor-section-help", "حدد عنوانًا واضحًا واختر القسم الرئيسي الأنسب للمادة."),
           field("عنوان المقال أو البحث","title",""),
           editCategoryWrap,
+          el("h4", "abq-editor-section-title", "التصنيف العلمي المعتمد"),
+          classificationSectionField.wrap,
+          classificationSpecialtyField.wrap,
+          classificationTypeField.wrap,
+          scientificReviewWrap,
           el("h4", "abq-editor-section-title", "ثانيًا: بيانات النشر"),
           el("p", "abq-editor-section-help", "احتفظ بتاريخ المادة الأصلي، واستخدم موعد الجدولة فقط إذا أردت نشرها لاحقًا."),
           field("التاريخ الأصلي الظاهر للمقال (لا يتغير تلقائيًا)","date",""),
@@ -1024,6 +1072,7 @@
           editForm.elements.seoKeywords.value = article.seo_keywords || "";
           editForm.elements.canonicalUrl.value = article.canonical_url || permalinkForArticle(article);
           editForm.elements.ogImage.value = article.og_image || "";
+          populateClassificationFields(article);
           editForm.elements.title.required = true;
           editForm.elements.date.required = true;
           editForm.elements.scheduledAt.required = false;
@@ -1037,6 +1086,11 @@
           editForm.reset();
           editForm.elements.id.value = "article-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2,8);
           editCategory.value = "موضوعات معرفية";
+          populateClassificationFields({id: editForm.elements.id.value});
+          classificationSectionField.select.value = "";
+          classificationSpecialtyField.select.value = "";
+          classificationTypeField.select.value = "";
+          scientificReviewInput.checked = false;
           editTitle.textContent = "إضافة مقال أو بحث";
           editForm.elements.title.required = true;
           editForm.elements.date.required = true;
@@ -1086,7 +1140,11 @@
             seoKeywords: editForm.elements.seoKeywords.value.trim(),
             canonicalUrl: editForm.elements.canonicalUrl.value.trim(),
             ogImage: editForm.elements.ogImage.value.trim(),
-            scheduledAt: editForm.elements.scheduledAt.value ? new Date(editForm.elements.scheduledAt.value).toISOString() : null
+            scheduledAt: editForm.elements.scheduledAt.value ? new Date(editForm.elements.scheduledAt.value).toISOString() : null,
+            primary_section_id: classificationSectionField.select.value,
+            primary_specialty_id: classificationSpecialtyField.select.value || null,
+            content_type_id: classificationTypeField.select.value,
+            requires_scientific_review: scientificReviewInput.checked
           };
           let saveResponseStatus = 0;
           try {
@@ -1104,7 +1162,26 @@
               if (response.status === 409) throw new Error(result.error || "هذا العنوان موجود بالفعل؛ لم يتم إنشاء نسخة مكررة.");
               const detail = result.error || ("فشل الحفظ (HTTP "+response.status+").");              throw new Error(result.requestId ? detail + " رقم التتبع: " + result.requestId : detail);
             }
-            editorStatus.textContent = "تم تأكيد الحفظ السحابي. جارٍ إعادة تحميل القائمة من قاعدة البيانات...";
+            const classificationResponse = await fetch("/api/admin/article-workflow", {
+              method:"POST",
+              headers:{"Content-Type":"application/json","Accept":"application/json"},
+              credentials:"same-origin",
+              body:JSON.stringify({
+                action:"classify",
+                articleId:article.id,
+                sectionId:article.primary_section_id,
+                specialtyId:article.primary_specialty_id,
+                contentTypeId:article.content_type_id,
+                requiresScientificReview:article.requires_scientific_review,
+                note:"تم الحفظ من محرر المكتبة؛ بانتظار المراجعة التحريرية."
+              }),
+              cache:"no-store"
+            });
+            const classificationResult = await classificationResponse.json().catch(()=>({}));
+            if (!classificationResponse.ok || !classificationResult.ok) {
+              throw new Error("تم حفظ المقال كمسودة خاصة، لكن لم يكتمل التصنيف: " + (classificationResult.error || "تحقق من اختيار القسم ونوع المحتوى."));
+            }
+            editorStatus.textContent = "تم حفظ المقال وتصنيفه؛ وهو الآن بانتظار المراجعة والاعتماد، ولن يظهر للعامة.";
             const refreshed = await fetch("/api/articles", {headers:{"Accept":"application/json"},credentials:"same-origin",cache:"no-store"});
             const refreshedData = await refreshed.json().catch(()=>({}));
             if (!refreshed.ok || !refreshedData.admin || !Array.isArray(refreshedData.articles)) {
@@ -1113,7 +1190,7 @@
             articles = filterUniqueArticles(refreshedData.articles);
             editForm.hidden = true;
             render();
-            editorStatus.textContent = creatingArticle ? (article.scheduledAt ? "تم حفظ المقال وجدولة نشره سحابيًا." : "تم حفظ المقال الجديد ونشره فورًا، مع تأكيد الحفظ في قاعدة البيانات.") : "تم حفظ المقال وتأكيد بياناته السحابية.";
+            editorStatus.textContent = "تم حفظ المقال وتصنيفه والتحقق منه. الحالة الحالية: بانتظار المراجعة التحريرية؛ لا يوجد نشر تلقائي.";
           } catch (error) {
             // A failed response does not prove that D1 rejected the write. Read the row back
             // before reporting failure, so a committed save is not needlessly submitted again.
