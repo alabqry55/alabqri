@@ -124,6 +124,14 @@ export async function onRequest({ request, env }) {
       }
     }
 
+    // Legacy bulk publishing is retained as an ingestion path only.
+    // Every imported article must enter editorial review; this endpoint never publishes.
+    try {
+      await env.DB.prepare("SELECT article_id,state FROM article_workflow LIMIT 0").all();
+    } catch (_) {
+      return json({ error: "منظومة حوكمة المقالات غير مفعّلة؛ لم يتم حفظ أي مقال.", code: "WORKFLOW_NOT_INSTALLED" }, 503);
+    }
+
     const insertStatements = incoming.map(article => {
       const metadata = metadataForSave(article);
       return env.DB.prepare(
@@ -135,16 +143,19 @@ export async function onRequest({ request, env }) {
         metadata.canonicalUrl, metadata.ogImage
       );
     });
+    const workflowStatements = incoming.map(article => env.DB.prepare(
+      "INSERT INTO article_workflow(article_id,state,requires_scientific_review,note,scheduled_at) VALUES(?1,'pending_editorial_review',0,'legacy-bulk-ingest: awaiting editorial review',?2) ON CONFLICT(article_id) DO NOTHING"
+    ).bind(String(article.id), article.publishImmediately === true ? null : String(article.scheduledAt)));
     const auditStatements = incoming.map(article => env.DB.prepare(
       "INSERT INTO article_admin_audit(actor,action,article_id,details) VALUES(?1,?2,?3,?4)"
     ).bind(
       ownerSession.login,
-      article.publishImmediately === true ? "publish" : "schedule",
+      "save_pending_review",
       String(article.id),
-      String(article.scheduledAt || "immediate").slice(0, 500)
+      String(article.scheduledAt || "no-schedule").slice(0, 500)
     ));
 
-    await env.DB.batch([...insertStatements, ...auditStatements]);
+    await env.DB.batch([...insertStatements, ...workflowStatements, ...auditStatements]);
     const verification = await Promise.all(incoming.map(article =>
       env.DB.prepare("SELECT id,title,scheduled_at,content,tags_json,seo_title,seo_description,seo_keywords,canonical_url,og_image FROM articles WHERE id=?1")
         .bind(String(article.id)).first()
@@ -165,8 +176,9 @@ export async function onRequest({ request, env }) {
       ok: true,
       saved: incoming.length,
       ids: incoming.map(article => article.id),
-      immediatePublished: incoming[0]?.publishImmediately === true ? incoming[0].id : null,
-      immediatePublishedIds: incoming.filter(article => article.publishImmediately === true).map(article => article.id),
+      immediatePublished: null,
+      immediatePublishedIds: [],
+      pendingReviewIds: incoming.map(article => article.id),
       verified: true
     });
   } catch (error) {
