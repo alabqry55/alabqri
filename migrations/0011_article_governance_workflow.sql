@@ -62,3 +62,12 @@ SELECT c.article_id, 'approved', 0,
 FROM library_article_classification c
 JOIN articles a ON a.id = c.article_id
 WHERE c.editorial_status = 'approved';
+
+-- Unclassified legacy articles remain private drafts until an editor assigns a
+-- valid section and content type. This includes technical/test records.
+INSERT OR IGNORE INTO article_workflow(article_id, state, requires_scientific_review, note)
+SELECT a.id, 'draft', 0,
+       'workflow-0011: no classification exists; hidden from public library pending owner classification'
+FROM articles a
+LEFT JOIN library_article_classification c ON c.article_id = a.id
+WHERE c.article_id IS NULL;
