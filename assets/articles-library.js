@@ -825,7 +825,7 @@
             const response = await fetch("/api/admin/article-workflow", {
               method:"POST", headers:{"Content-Type":"application/json","Accept":"application/json"},
               credentials:"same-origin",
-              body:JSON.stringify(action === "publish"
+              body:JSON.stringify(toState === "publish"
                 ? {action:"publish",articleId:article.article_id,scheduledAt:null,expectedVersion:article.version}
                 : {action:"transition",articleId:article.article_id,toState,note:"قرار مالك المنصة من لوحة المراجعة.",expectedVersion:article.version}),
               cache:"no-store"
@@ -1032,7 +1032,7 @@
           });
         });
         const populateClassificationFields = article => {
-          const classification = classificationsByArticle.get(String(article?.id || "")) || {};
+          const classification = classificationsByArticle.get(String(article?.id || "")) || article || {};
           classificationSectionField.select.value = classification.primary_section_id || "";
           classificationSectionField.select.dispatchEvent(new Event("change"));
           classificationSpecialtyField.select.value = classification.primary_specialty_id || "";
