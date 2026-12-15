@@ -148,15 +148,32 @@ async function publish(db, actor, body) {
 }
 
 export async function onRequest({ request, env }) {
-  if (request.method !== "POST") return json({ error: "Method not allowed." }, 405);
+  if (request.method !== "GET" && request.method !== "POST") return json({ error: "Method not allowed." }, 405);
   const owner = await readOwnerSession(request, env);
   if (!owner || owner.login !== OWNER_LOGIN) return json({ error: "Unauthorized." }, 401);
+  if (!env.DB) return json({ error: "D1 binding DB is not configured." }, 503);
+  if (request.method === "GET") {
+    try {
+      await preflight(env.DB);
+      const rows = await env.DB.prepare(`SELECT w.article_id,a.title,w.state,w.requires_scientific_review,
+        w.editorial_reviewer,w.scientific_reviewer,w.approver,w.published_by,w.published_at,
+        w.scheduled_at,w.note,w.version,w.updated_at,
+        c.primary_section_id,c.primary_specialty_id,c.content_type_id,c.editorial_status
+        FROM article_workflow w JOIN articles a ON a.id=w.article_id
+        LEFT JOIN library_article_classification c ON c.article_id=w.article_id
+        ORDER BY w.updated_at DESC,w.article_id ASC LIMIT 300`).all();
+      return json({ ok: true, items: rows.results || [] });
+    } catch (error) {
+      const requestId = crypto.randomUUID();
+      console.error("[article-workflow] read failed", requestId, error);
+      return json({ error: "تعذر تحميل حالات المراجعة.", requestId }, 500);
+    }
+  }
   const origin = request.headers.get("Origin");
   if (!origin || origin !== new URL(request.url).origin) return json({ error: "Cross-origin request rejected." }, 403);
   if (!(request.headers.get("Content-Type") || "").toLowerCase().startsWith("application/json")) {
     return json({ error: "Content-Type must be application/json." }, 415);
   }
-  if (!env.DB) return json({ error: "D1 binding DB is not configured." }, 503);
   try {
     await preflight(env.DB);
     const body = await request.json().catch(() => null);
