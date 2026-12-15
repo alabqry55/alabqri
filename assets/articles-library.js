@@ -810,29 +810,80 @@
           const date = new Date(value);
           return Number.isNaN(date.getTime()) ? String(value || "غير محدد") : date.toLocaleString("ar-EG", {timeZone:"Africa/Cairo"});
         };
+        let workflowItems = [];
+        async function refreshWorkflowQueue() {
+          const response = await fetch("/api/admin/article-workflow", {headers:{"Accept":"application/json"},credentials:"same-origin",cache:"no-store"});
+          const data = await response.json().catch(()=>({}));
+          if (!response.ok || !Array.isArray(data.items)) throw new Error(data.error || "تعذر تحميل قائمة المراجعة.");
+          workflowItems = data.items;
+          return workflowItems;
+        }
+        async function performWorkflowAction(article, action, toState) {
+          const button = action.currentTarget;
+          button.disabled = true;
+          try {
+            const response = await fetch("/api/admin/article-workflow", {
+              method:"POST", headers:{"Content-Type":"application/json","Accept":"application/json"},
+              credentials:"same-origin",
+              body:JSON.stringify(action === "publish"
+                ? {action:"publish",articleId:article.article_id,scheduledAt:null,expectedVersion:article.version}
+                : {action:"transition",articleId:article.article_id,toState,note:"قرار مالك المنصة من لوحة المراجعة.",expectedVersion:article.version}),
+              cache:"no-store"
+            });
+            const data = await response.json().catch(()=>({}));
+            if (!response.ok || !data.ok) throw new Error(data.error || "تعذر تنفيذ القرار.");
+            await refreshWorkflowQueue();
+            renderAdminWorkspace();
+            setAdminStatus("تم تسجيل القرار بنجاح: " + article.title + " — " + (data.state || toState));
+          } catch (error) {
+            setAdminStatus(error.message || "تعذر تنفيذ القرار.");
+          } finally { button.disabled = false; }
+        }
         function renderAdminWorkspace() {
           if (!adminMode || !adminAuthenticated) { adminWorkspace.hidden = true; return; }
           adminWorkspace.hidden = false;
           workspacePanel.replaceChildren();
           if (activeWorkspace === "review") {
-            const scheduled = articles.filter(article => article.scheduled_at && Date.parse(article.scheduled_at) > Date.now()).length;
-            const published = articles.length - scheduled;
             const stats = el("div", "abq-workspace-grid");
-            [[articles.length,"إجمالي المواد"],[published,"مواد منشورة أو مستحقة"],[scheduled,"مواد مجدولة مستقبلًا"]].forEach(([value,label]) => {
-              const item = el("div", "abq-workspace-stat");
-              item.append(el("strong","",String(value)),el("span","",label));
-              stats.appendChild(item);
+            const counts = ["draft","pending_editorial_review","needs_editorial_revision","pending_scientific_review","needs_scientific_revision","approved","published"];
+            counts.forEach(state => {
+              const value = workflowItems.filter(item => item.state === state).length;
+              const labels = {draft:"مسودات خاصة",pending_editorial_review:"بانتظار التحرير",needs_editorial_revision:"تعديلات تحريرية",pending_scientific_review:"بانتظار العلمي",needs_scientific_revision:"تعديلات علمية",approved:"معتمد",published:"منشور"};
+              const stat = el("div","abq-workspace-stat");
+              stat.append(el("strong","",String(value)),el("span","",labels[state]));
+              stats.appendChild(stat);
             });
-            workspacePanel.append(stats,el("p","abq-workspace-note","مركز مراجعة المحتوى يعرض حالة النشر المتاحة في النظام. لا توجد حاليًا حالة اعتماد تحريرية مستقلة؛ لذلك لن نعرض المسودات أو الموافقات كأنها حالات محفوظة."));
-            articles.forEach(article => {
+            const refreshButton = workspaceAction("تحديث قائمة المراجعة",async () => {
+              try { await refreshWorkflowQueue(); renderAdminWorkspace(); }
+              catch (error) { setAdminStatus(error.message); }
+            });
+            workspacePanel.append(stats,el("p","abq-workspace-note","النشر متوقف حتى اكتمال المراجعة والاعتماد. المقالات غير المصنفة أو غير المعتمدة لا تظهر للزوار."),refreshButton);
+            workflowItems.forEach(article => {
               const item = el("article","abq-workspace-item");
-              item.append(el("h4","",article.title),el("p","abq-article-meta",article.scheduled_at && Date.parse(article.scheduled_at)>Date.now() ? "مجدول للنشر • "+workspaceDate(article.scheduled_at) : "منشور / مستحق للعرض"));
-              item.append(el("p","",article.excerpt || "لا يوجد ملخص."));
+              const statusNames = {draft:"مسودة خاصة",pending_editorial_review:"بانتظار المراجعة التحريرية",needs_editorial_revision:"تحتاج تعديلات تحريرية",pending_scientific_review:"بانتظار المراجعة العلمية",needs_scientific_revision:"تحتاج تعديلات علمية",approved:"معتمد وجاهز للنشر",published:"منشور",withdrawn:"مسحوب"};
+              const section = (taxonomy?.sections || []).find(row => row.id === article.primary_section_id);
+              const type = (taxonomy?.contentTypes || []).find(row => row.id === article.content_type_id);
+              item.append(el("h4","",article.title),el("p","abq-article-meta",statusNames[article.state] || article.state));
+              item.append(el("p","",["القسم: "+(section?.name || "غير محدد"),"نوع المحتوى: "+(type?.name || "غير محدد"),article.requires_scientific_review ? "مراجعة علمية مطلوبة" : "لا تتطلب مراجعة علمية"].join(" • ")));
+              if (article.note) item.append(el("p","abq-workspace-note",article.note));
               const actions=el("div","abq-workspace-actions");
-              actions.append(workspaceAction("تحرير المادة",()=>startEditing(article),true),workspaceAction("فتح المعاينة",()=>{previewArticleId=String(article.id);activeWorkspace="preview";workspaceTabs.forEach((button,key)=>button.setAttribute("aria-pressed",String(key==="preview")));renderAdminWorkspace();}));
-              item.appendChild(actions);workspacePanel.appendChild(item);
+              const source=articles.find(row=>String(row.id)===String(article.article_id));
+              if (source) actions.appendChild(workspaceAction("تحرير المادة",()=>startEditing(source)));
+              if (article.state === "pending_editorial_review") {
+                actions.appendChild(workspaceAction(article.requires_scientific_review ? "إحالة للمراجعة العلمية" : "اعتماد تحريري",button=>performWorkflowAction(article,button,article.requires_scientific_review ? "pending_scientific_review" : "approved"),true));
+              } else if (article.state === "pending_scientific_review") {
+                actions.appendChild(workspaceAction("اعتماد بعد المراجعة العلمية",button=>performWorkflowAction(article,button,"approved"),true));
+              } else if (article.state === "needs_editorial_revision") {
+                actions.appendChild(workspaceAction("إعادة للمراجعة التحريرية",button=>performWorkflowAction(article,button,"pending_editorial_review"),true));
+              } else if (article.state === "needs_scientific_revision") {
+                actions.appendChild(workspaceAction("إعادة للمراجعة العلمية",button=>performWorkflowAction(article,button,"pending_scientific_review"),true));
+              } else if (article.state === "approved") {
+                actions.appendChild(workspaceAction("نشر الآن بعد الاعتماد",button=>performWorkflowAction(article,button,"publish"),true));
+              }
+              if (actions.childNodes.length) item.appendChild(actions);
+              workspacePanel.appendChild(item);
             });
-            if (!articles.length) workspacePanel.appendChild(el("p","abq-articles-status","لا توجد مواد متاحة للمراجعة."));
+            if (!workflowItems.length) workspacePanel.appendChild(el("p","abq-articles-status","لا توجد مواد في قائمة دورة المراجعة."));
           } else if (activeWorkspace === "schedule") {
             const scheduled = articles.filter(article => article.scheduled_at && Date.parse(article.scheduled_at)>Date.now()).sort((a,b)=>Date.parse(a.scheduled_at)-Date.parse(b.scheduled_at));
             workspacePanel.append(el("p","abq-workspace-note","إدارة المواعيد تستخدم حقل الجدولة الموجود بالفعل. يمكنك فتح المادة وتعديل موعدها؛ ترك الموعد فارغًا يعني النشر الفوري وفق مسار الحفظ الحالي."));
@@ -1110,6 +1161,7 @@
             const data = await response.json().catch(()=>({}));
             if (!response.ok || !Array.isArray(data.articles) || !data.admin) throw new Error(data.fallback ? "نسخة المعاينة لا تتصل بقاعدة D1 عبر binding باسم DB؛ لم يتم حفظ أو تغيير أي مقال." : (data.error || "تعذر تحميل المقالات المجدولة."));
             adminAuthenticated = true; articles = filterUniqueArticles(data.articles); adminMode = true;
+            await refreshWorkflowQueue();
             draftsPanel.hidden = false;
             addButton.hidden = false; logoutButton.hidden = false; adminWorkspace.hidden = false; render();
             setAdminStatus("تم التحقق من حساب GitHub المالك وتحميل المقالات المنشورة والمجدولة.");
