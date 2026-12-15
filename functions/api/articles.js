@@ -184,7 +184,7 @@ export async function onRequest({request, env}) {
         workflowAvailable = true;
         workflowStates = new Map((workflowRows.results || []).map(row => [String(row.article_id), String(row.state)]));
       } catch (workflowError) {
-        if (!/no such table:\\s*article_workflow/i.test(String(workflowError?.message || workflowError))) throw workflowError;
+        if (!/no such table:\s*article_workflow/i.test(String(workflowError?.message || workflowError))) throw workflowError;
       }
       const results = isAdmin ? allResults : allResults.filter(article => {
         if (article.scheduled_at) {
@@ -193,7 +193,7 @@ export async function onRequest({request, env}) {
         }
         if (!workflowAvailable) return true;
         const state = workflowStates.get(String(article.id));
-        return !state || state === "approved" || state === "published";
+        return state === "approved" || state === "published";
       });
       let articles = [...results].filter(article => !String(article.id || "").toLocaleLowerCase("en").includes("hijama") && !isHijamaArticle(article))
         .map(article => ({...article,...articleMetadata(article)}));
