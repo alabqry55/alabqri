@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 import { Script } from "node:vm";
 import { buildContentDisposition } from "../../functions/_lib/content-disposition.js";
 
-const migration = await readFile(new URL("../../migrations/0011_library_books_foundation.sql", import.meta.url), "utf8");
+const migration = await readFile(new URL("../../migrations/0012_library_books_foundation.sql", import.meta.url), "utf8");
 const publicApi = await readFile(new URL("../../functions/api/library/books.js", import.meta.url), "utf8");
 const fileApi = await readFile(new URL("../../functions/api/library/books/[id]/file.js", import.meta.url), "utf8");
 const adminApi = await readFile(new URL("../../functions/api/admin/library/books.js", import.meta.url), "utf8");
