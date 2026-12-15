@@ -10,7 +10,10 @@ function mockDb(row) {
     statements,
     prepare(sql) {
       statements.push(String(sql));
-      return { bind(id) { assert.equal(id,row?.id || "missing"); return this; }, async first() { return row; } };
+      return {
+        bind(id) { assert.equal(id,row?.id || "missing"); return this; },
+        async first() { return String(sql).includes("FROM article_workflow") ? {state:"published"} : row; }
+      };
     }
   };
 }
@@ -52,7 +55,7 @@ test("permalink renders a public article with stable canonical and social metada
 test("canonical Azkar permalink resolves a legacy row by title when its database ID differs", async () => {
   const row={...baseArticle,id:"legacy-azkar-row",title:"🌿 أثر الأذكار في الإتزان النفسي"};
   const statements=[];
-  const db={prepare(sql){statements.push(String(sql));return{bind(){return this;},async first(){return statements.length===1?null:row;}};}};
+  const db={prepare(sql){statements.push(String(sql));return{bind(){return this;},async first(){if(String(sql).includes("FROM article_workflow"))return{state:"published"};return statements.filter(item=>item.includes("FROM articles")).length===1?null:row;}};}};
   const response=await articlePage({
     request:new Request("https://alabqri.pages.dev/articles/azkar-balance"),
     params:{id:"azkar-balance"},
