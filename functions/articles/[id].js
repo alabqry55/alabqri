@@ -75,7 +75,7 @@ export async function onRequest({request, env, params}) {
       return page(404,"المقال غير متاح حاليًا","هذا المقال لم يستكمل المراجعة والاعتماد المطلوبين للنشر.");
     }
   } catch (workflowError) {
-    if (!/no such table:\\s*article_workflow/i.test(String(workflowError?.message || workflowError))) {
+    if (!/no such table:\s*article_workflow/i.test(String(workflowError?.message || workflowError))) {
       return page(503,"تعذر التحقق من اعتماد المقال","تعذر التحقق من حالة المراجعة حاليًا.");
     }
   }
