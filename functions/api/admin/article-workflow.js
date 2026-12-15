@@ -46,7 +46,7 @@ async function classify(db, actor, body) {
       typeof requiresScientificReview !== "boolean" || !bounded(note, 2000)) {
     return json({ error: "بيانات التصنيف غير صالحة." }, 400);
   }
-  const article = await db.prepare("SELECT id FROM articles WHERE id=?1").bind(articleId).first();
+  const article = await db.prepare("SELECT id,scheduled_at FROM articles WHERE id=?1").bind(articleId).first();
   if (!article) return json({ error: "المقال غير موجود." }, 404);
   const section = await db.prepare("SELECT id FROM library_sections WHERE id=?1 AND active=1").bind(sectionId).first();
   const type = await db.prepare("SELECT id FROM library_content_types WHERE id=?1 AND active=1").bind(contentTypeId).first();
@@ -71,14 +71,15 @@ async function classify(db, actor, body) {
         editorial_status='pending_review',
         editorial_note=excluded.editorial_note,
         updated_at=CURRENT_TIMESTAMP`).bind(articleId, sectionId, specialtyId, contentTypeId, note),
-    db.prepare(`INSERT INTO article_workflow(article_id,state,requires_scientific_review,note)
-      VALUES(?1,'pending_editorial_review',?2,?3)
+    db.prepare(`INSERT INTO article_workflow(article_id,state,requires_scientific_review,note,scheduled_at)
+      VALUES(?1,'pending_editorial_review',?2,?3,?4)
       ON CONFLICT(article_id) DO UPDATE SET
         state='pending_editorial_review',
+        scheduled_at=excluded.scheduled_at,
         requires_scientific_review=excluded.requires_scientific_review,
         note=excluded.note,
         version=article_workflow.version+1,
-        updated_at=CURRENT_TIMESTAMP`).bind(articleId, requiresScientificReview ? 1 : 0, note)
+        updated_at=CURRENT_TIMESTAMP`).bind(articleId, requiresScientificReview ? 1 : 0, note, article.scheduled_at || null)
   ]);
   await audit(db, actor, articleId, "classify", current?.state, "pending_editorial_review", note);
   return json({ ok: true, articleId, state: "pending_editorial_review" });
