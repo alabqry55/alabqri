@@ -27,11 +27,13 @@
     }
   }
 
-  // Keep presence fresh every minute while the homepage is visible.
+  // Register the heartbeat cadence, then record the initial visible visit.
   window.setInterval(refreshPresence, 60_000);
+  refreshPresence();
 
-  // Resume presence promptly when the visitor returns to this tab.
+  // Resume presence promptly when the visitor returns to this tab or page.
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible") refreshPresence();
   });
+  window.addEventListener("pageshow", refreshPresence);
 })();
