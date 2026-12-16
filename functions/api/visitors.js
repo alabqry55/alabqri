@@ -128,7 +128,7 @@ function json(data, status = 200) {
 function formatCairoTimestamp(value) {
   if (!value) return null;
   const utcValue = value.includes("T") ? value : value.replace(" ", "T");
-  const date = new Date(/(?:Z|[+-]\\d{2}:?\\d{2})$/.test(utcValue) ? utcValue : utcValue + "Z");
+  const date = new Date(/(?:Z|[+-]\d{2}:?\d{2})$/.test(utcValue) ? utcValue : utcValue + "Z");
   if (Number.isNaN(date.getTime())) return value;
   const parts = new Intl.DateTimeFormat("en-GB", {
     timeZone: "Africa/Cairo",
