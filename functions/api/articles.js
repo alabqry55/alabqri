@@ -185,13 +185,19 @@ export async function onRequest({request, env}) {
         workflowStates = new Map((workflowRows.results || []).map(row => [String(row.article_id), String(row.state)]));
       } catch (workflowError) {
         if (!/no such table:\s*article_workflow/i.test(String(workflowError?.message || workflowError))) throw workflowError;
+        // Public article visibility must fail closed until governance is installed.
+        // Admins retain read-only access to legacy rows for controlled migration/review.
+        if (!isAdmin) return json({
+          error: "حوكمة المقالات غير مهيأة؛ تم إيقاف العرض العام مؤقتًا لحماية المحتوى غير المعتمد.",
+          code: "ARTICLE_WORKFLOW_NOT_INSTALLED"
+        }, 503);
       }
       const results = isAdmin ? allResults : allResults.filter(article => {
         if (article.scheduled_at) {
           const timestamp = Date.parse(article.scheduled_at);
           if (!Number.isFinite(timestamp) || timestamp > now) return false;
         }
-        if (!workflowAvailable) return true;
+        if (!workflowAvailable) return false;
         const state = workflowStates.get(String(article.id));
         return state === "approved" || state === "published";
       });
