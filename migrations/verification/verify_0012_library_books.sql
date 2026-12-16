@@ -1,4 +1,4 @@
--- Read-only verification for migration 0011_library_books_foundation.sql.
+-- Read-only verification for migration 0012_library_books_foundation.sql.
 SELECT 'categories' AS check_name, COUNT(*) AS actual, 11 AS expected
 FROM library_book_categories
 UNION ALL
