@@ -1,5 +1,5 @@
 -- Read-only verification for migration 0011_article_governance_workflow.sql.
--- Run only after applying 0011 on the isolated books/articles Preview database.
+-- Run only after applying 0011 on the isolated Preview database, after 0002-0010.
 -- These checks do not alter article content, the approved ten-section taxonomy,
 -- existing classification rows, or publication metadata.
 
@@ -40,11 +40,15 @@ JOIN article_workflow w ON w.article_id=c.article_id
 WHERE c.editorial_status='approved' AND w.state <> 'approved';
 
 SELECT 'approved_workflow_classification_mismatch' AS check_name, COUNT(*) AS violations
-FROM library_article_classification c
-JOIN article_workflow w ON w.article_id=c.article_id
-WHERE w.state='approved' AND c.editorial_status <> 'approved';
+FROM article_workflow w
+LEFT JOIN library_article_classification c ON c.article_id=w.article_id
+WHERE w.state='approved'
+  AND (c.article_id IS NULL OR c.editorial_status <> 'approved');
 
-SELECT 'approved_section_count' AS check_name, COUNT(*) AS actual, 10 AS expected
+SELECT 'active_section_count' AS check_name,
+       COUNT(*) AS actual,
+       10 AS expected,
+       CASE WHEN COUNT(*)=10 THEN 'ok' ELSE 'mismatch' END AS result
 FROM library_sections
 WHERE active=1;
 
@@ -53,6 +57,9 @@ FROM library_article_classification;
 
 SELECT 'workflow_rows' AS check_name, COUNT(*) AS total
 FROM article_workflow;
+
+SELECT 'workflow_event_rows' AS check_name, COUNT(*) AS total
+FROM article_workflow_events;
 
 PRAGMA foreign_key_check;
 PRAGMA quick_check;
