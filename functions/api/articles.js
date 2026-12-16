@@ -197,7 +197,7 @@ export async function onRequest({request, env}) {
           const timestamp = Date.parse(article.scheduled_at);
           if (!Number.isFinite(timestamp) || timestamp > now) return false;
         }
-        if (!workflowAvailable) return true;
+        if (!workflowAvailable) return false;
         const state = workflowStates.get(String(article.id));
         return state === "approved" || state === "published";
       });
