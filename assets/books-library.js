@@ -150,20 +150,20 @@
     .abq-library-mode-nav button{
       min-width:0;min-height:58px;padding:.8rem 1rem;
       border:2px solid #f1d17a;border-radius:13px;
-      background:linear-gradient(145deg,#fff4cf 0%,#edcf7b 48%,#c99736 100%);
-      color:#09275e;font-size:clamp(.9rem,1.5vw,1.02rem);font-weight:950;
-      text-shadow:0 1px rgba(255,255,255,.5);
-      box-shadow:inset 0 1px 0 rgba(255,255,255,.85),0 5px 14px rgba(0,0,0,.2);
+      background:linear-gradient(145deg,#173f98 0%,#0d2c70 52%,#071e55 100%);
+      color:#fff0b7;font-size:clamp(.9rem,1.5vw,1.02rem);font-weight:950;
+      text-shadow:0 1px 3px rgba(0,0,0,.35);
+      box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 5px 14px rgba(0,0,0,.2);
       transition:transform .18s ease,filter .18s ease,box-shadow .18s ease
     }
     .abq-library-mode-nav button:hover{
-      transform:translateY(-2px);filter:brightness(1.07);
-      box-shadow:inset 0 1px 0 rgba(255,255,255,.85),0 9px 18px rgba(0,0,0,.25)
+      transform:translateY(-2px);filter:brightness(1.14);
+      box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 9px 18px rgba(0,0,0,.25)
     }
     .abq-library-mode-nav button[aria-pressed="true"]{
-      border-color:#fff0b8;background:linear-gradient(145deg,#0b2b68 0%,#174f98 55%,#0a2b68 100%);
-      color:#ffe7a0;text-shadow:0 1px 5px rgba(0,0,0,.35);
-      box-shadow:inset 0 0 0 1px rgba(255,240,184,.35),0 0 0 2px rgba(239,207,120,.16),0 6px 16px rgba(0,0,0,.24)
+      border-color:#fff3c5;background:linear-gradient(145deg,#fff8e5 0%,#f2d27d 55%,#c99736 100%);
+      color:#09275e;text-shadow:0 1px rgba(255,255,255,.55);
+      box-shadow:inset 0 0 0 2px rgba(255,255,255,.42),0 0 0 2px rgba(239,207,120,.2),0 6px 16px rgba(0,0,0,.24)
     }
     @media(max-width:560px){
       .abq-library-shell{gap:0;padding:.65rem;border-width:2px;border-radius:18px}
