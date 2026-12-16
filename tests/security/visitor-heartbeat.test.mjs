@@ -14,12 +14,9 @@ function createBrowserHarness(initialVisibility = "visible") {
   let intervalCallback = null;
   let resolveFetch;
   const fetchPromise = new Promise((resolve) => { resolveFetch = resolve; });
-
   const document = {
     visibilityState: initialVisibility,
-    addEventListener(name, callback) {
-      listeners.set(`document:${name}`, callback);
-    }
+    addEventListener(name, callback) { listeners.set(`document:${name}`, callback); }
   };
   const window = {
     setInterval(callback, delay) {
@@ -27,34 +24,24 @@ function createBrowserHarness(initialVisibility = "visible") {
       assert.equal(delay, 60_000);
       return 1;
     },
-    addEventListener(name, callback) {
-      listeners.set(`window:${name}`, callback);
-    }
+    addEventListener(name, callback) { listeners.set(`window:${name}`, callback); }
   };
-  const context = {
-    document,
-    window,
-    fetch(url, options) {
-      calls.push({ url, options });
-      return fetchPromise;
-    }
-  };
-
-  vm.runInNewContext(source, context, { filename: "visitor-heartbeat.js" });
+  vm.runInNewContext(source, {
+    document, window,
+    fetch(url, options) { calls.push({ url, options }); return fetchPromise; }
+  }, { filename: "visitor-heartbeat.js" });
   return {
-    calls,
-    document,
-    listeners,
+    calls, document, listeners,
     tick: () => intervalCallback?.(),
     releaseFetch: () => resolveFetch({ ok: true })
   };
 }
 
-test("records initial presence immediately on a visible homepage", async () => {
+test("records initial presence immediately using same-origin POST", () => {
   const browser = createBrowserHarness("visible");
   assert.equal(browser.calls.length, 1);
   assert.equal(browser.calls[0].url, "/api/visitors");
-  assert.equal(browser.calls[0].options.method, "GET");
+  assert.equal(browser.calls[0].options.method, "POST");
   assert.equal(browser.calls[0].options.credentials, "same-origin");
   assert.equal(browser.calls[0].options.cache, "no-store");
   browser.releaseFetch();
