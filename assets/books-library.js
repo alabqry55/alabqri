@@ -413,6 +413,8 @@
     }
   }
   const scan = () => document.querySelectorAll(".abq-articles-library").forEach(mount);
+  // Deterministic handshake with the articles module; MutationObserver remains the fallback.
+  window.addEventListener("alabqri:articles-library-mounted", scan);
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded",scan,{once:true});
   else scan();
   const observer = new MutationObserver(scan);
