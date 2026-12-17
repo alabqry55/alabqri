@@ -45,6 +45,18 @@ LEFT JOIN library_article_classification c ON c.article_id=w.article_id
 WHERE w.state='approved'
   AND (c.article_id IS NULL OR c.editorial_status <> 'approved');
 
+SELECT 'scientific_review_mapping_mismatch' AS check_name, COUNT(*) AS violations
+FROM library_article_classification c
+JOIN article_workflow w ON w.article_id=c.article_id
+WHERE c.editorial_status='needs_scientific_review'
+  AND (w.state <> 'pending_scientific_review' OR w.requires_scientific_review <> 1);
+
+SELECT 'editorial_review_mapping_mismatch' AS check_name, COUNT(*) AS violations
+FROM library_article_classification c
+JOIN article_workflow w ON w.article_id=c.article_id
+WHERE c.editorial_status IN ('pending_review','needs_editorial_review')
+  AND (w.state <> 'pending_editorial_review' OR w.requires_scientific_review <> 0);
+
 SELECT 'active_section_count' AS check_name,
        COUNT(*) AS actual,
        10 AS expected,
