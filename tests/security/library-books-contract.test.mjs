@@ -9,12 +9,15 @@ const publicApi = await readFile(new URL("../../functions/api/library/books.js",
 const fileApi = await readFile(new URL("../../functions/api/library/books/[id]/file.js", import.meta.url), "utf8");
 const adminApi = await readFile(new URL("../../functions/api/admin/library/books.js", import.meta.url), "utf8");
 const booksUi = await readFile(new URL("../../assets/books-library.js", import.meta.url), "utf8");
+const articlesUi = await readFile(new URL("../../assets/articles-library.js", import.meta.url), "utf8");
 
 test("books interface parses and uses the separate public and owner APIs", () => {
   assert.doesNotThrow(() => new Script(booksUi));
   assert.ok(booksUi.includes("/api/library/books"));
   assert.ok(booksUi.includes("/api/admin/library/books"));
   assert.ok(booksUi.includes("الكتب والمراجع"));
+  assert.ok(articlesUi.includes("alabqri:articles-library-mounted"), "articles UI must announce its mount for the books module");
+  assert.ok(booksUi.includes("addEventListener(\"alabqri:articles-library-mounted\""), "books UI must mount on the explicit articles-library event");
 });
 
 test("books use dedicated tables and do not alter the articles table", () => {

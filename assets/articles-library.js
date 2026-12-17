@@ -433,6 +433,8 @@
     heading.remove();
     if (articleHero) articleHero.insertAdjacentElement("afterend", root);
     else section.appendChild(root);
+    // Explicitly notify the companion books module that the shared library root exists.
+    window.dispatchEvent(new CustomEvent("alabqri:articles-library-mounted", { detail: { root } }));
     const status = document.createElement("div");
     status.className = "abq-articles-status";
     status.textContent = "جارٍ تحميل الأبحاث والمقالات...";
