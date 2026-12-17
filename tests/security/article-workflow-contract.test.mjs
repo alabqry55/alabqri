@@ -18,6 +18,8 @@ test("workflow migration seeds every article and preserves the approved ten-sect
   assert.match(migration, /FROM articles a[\s\S]*?WHERE c\.article_id IS NULL/);
   assert.match(migration, /'draft'/);
   assert.match(migration, /'pending_editorial_review'/);
+  assert.match(migration, /'pending_scientific_review', 1/);
+  assert.match(migration, /WHERE c\.editorial_status = 'needs_scientific_review'/);
   assert.match(migration, /WHERE c\.editorial_status = 'approved'/);
   assert.doesNotMatch(migration, /UPDATE\s+(articles|library_article_classification|library_sections)/i);
 });
@@ -32,7 +34,7 @@ test("workflow enforces scientific review, optimistic concurrency and approval-b
   assert.match(source, /expectedVersion \+ 1/);
 });
 
-test("workflow verification checks cardinality, legacy drafts, approved-state consistency and database integrity", async () => {
+test("workflow verification checks cardinality, legacy drafts, approved-state consistency and review routing", async () => {
   const source = await read("../../migrations/verification/verify_0011_article_governance_workflow.sql");
   for (const check of [
     "articles_without_workflow",
@@ -40,7 +42,9 @@ test("workflow verification checks cardinality, legacy drafts, approved-state co
     "classified_articles_without_workflow",
     "unclassified_articles_not_draft",
     "approved_classification_state_mismatch",
-    "approved_workflow_classification_mismatch"
+    "approved_workflow_classification_mismatch",
+    "scientific_review_mapping_mismatch",
+    "editorial_review_mapping_mismatch"
   ]) assert.ok(source.includes(check), "Missing verification: " + check);
   assert.match(source, /10 AS expected/);
   assert.match(source, /PRAGMA foreign_key_check/);
