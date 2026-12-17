@@ -48,14 +48,23 @@ CREATE INDEX IF NOT EXISTS idx_article_workflow_state
 CREATE INDEX IF NOT EXISTS idx_article_workflow_events_article
   ON article_workflow_events(article_id, created_at DESC);
 
--- Existing classified articles are explicitly placed into editorial review.
--- No article content, classification, category, or publication metadata is changed.
+-- Existing articles requiring editorial review enter the editorial queue.
+-- Scientific-review items retain their distinct queue and mandatory-review flag.
+-- Approved classifications retain their approved workflow state.
 INSERT OR IGNORE INTO article_workflow(article_id, state, requires_scientific_review, note)
 SELECT c.article_id, 'pending_editorial_review', 0,
        'workflow-0011: imported existing classification; awaiting editorial review'
 FROM library_article_classification c
 JOIN articles a ON a.id = c.article_id
-WHERE c.editorial_status <> 'approved';
+WHERE c.editorial_status IN ('pending_review','needs_editorial_review');
+
+INSERT OR IGNORE INTO article_workflow(article_id, state, requires_scientific_review, note)
+SELECT c.article_id, 'pending_scientific_review', 1,
+       'workflow-0011: imported existing classification; scientific review required'
+FROM library_article_classification c
+JOIN articles a ON a.id = c.article_id
+WHERE c.editorial_status = 'needs_scientific_review';
+
 INSERT OR IGNORE INTO article_workflow(article_id, state, requires_scientific_review, note)
 SELECT c.article_id, 'approved', 0,
        'workflow-0011: preserved previously approved classification state'
