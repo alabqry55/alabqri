@@ -128,7 +128,7 @@ export async function onRequest({ request, env }) {
         "VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,CURRENT_TIMESTAMP) " +
         "ON CONFLICT(id) DO UPDATE SET title=excluded.title,author=excluded.author,publisher=excluded.publisher,description=excluded.description,category_id=excluded.category_id,publication_year=excluded.publication_year,page_count=excluded.page_count,language=excluded.language,access_level=excluded.access_level,status=excluded.status,rights_status=excluded.rights_status,rights_note=excluded.rights_note,updated_at=CURRENT_TIMESTAMP"
       ).bind(id,title,author,publisher,description,categoryId,publicationYear,pageCount,language,accessLevel,oldStatus,rightsStatus,rightsNote,OWNER),
-      env.DB.prepare("INSERT INTO library_book_audit(actor,action,book_id,details) VALUES(?1,?2,?3,?4)").bind(OWNER,existing ? "update" : "create",id,"status="+oldStatus+"; rights="+rightsStatus+"; access="+accessLevel)
+      env.DB.prepare("INSERT INTO library_book_audit(actor,action,book_id,details) VALUES(?1,?2,?3,?4)").bind(OWNER,existing ? "update" : "create",id,"status="+oldStatus+"; rights="+rightsStatus+"; access="+accessLevel+(uploads.length ? "; files="+uploads.map(item=>item.kind+":"+item.file.size+"B:sha256="+item.checked.sha256).join(",") : "")+(exceptionUsed ? "; large_pdf_exception=approved; reason="+largeFileExceptionReason : ""))
     ];
     try {
     for (const upload of uploads) {
