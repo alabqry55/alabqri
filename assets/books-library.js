@@ -244,9 +244,20 @@
     toolbar.append(search, category);
     const status = el("p", "abq-articles-status", "جارٍ تحميل الكتب والمراجع...");
     const grid = el("div", "abq-books-grid");
+    const adminToggle = el("button", "abq-books-admin-toggle", "تفعيل أدوات الإدارة");
+    adminToggle.type = "button";
+    adminToggle.setAttribute("aria-expanded", "false");
+    const adminLogin = el("section", "abq-books-admin abq-books-admin-login");
+    adminLogin.hidden = true;
+    adminLogin.append(el("h3", "", "تفعيل أدوات إدارة الكتب والمراجع"));
+    adminLogin.append(el("p", "abq-books-note", "يلزم تسجيل الدخول بحساب GitHub المالك المعتمد لإدارة الكتب والمراجع."));
+    const adminLoginButton = el("button", "", "المتابعة باستخدام GitHub");
+    adminLoginButton.type = "button";
+    adminLoginButton.addEventListener("click", () => window.location.assign("/api/admin/github/login"));
+    adminLogin.appendChild(adminLoginButton);
     const admin = el("section", "abq-books-admin");
     admin.hidden = true;
-    panel.append(toolbar, status, grid, admin);
+    panel.append(toolbar, status, grid, adminToggle, adminLogin, admin);
     const shell = el("section", "abq-library-shell");
     shell.setAttribute("aria-label", "مكتبة وأبحاث العبقري — التعريف ومسارات التصفح");
     shell.append(hero, nav);
@@ -320,7 +331,6 @@
         category.addEventListener("change",render);
         render();
         panel.dataset.loaded = "true";
-        await loadAdmin();
       } catch (error) {
         status.textContent = error.message || "تعذر تحميل الكتب. لم يتم تغيير أي بيانات.";
       }
@@ -328,9 +338,9 @@
     async function loadAdmin() {
       try {
         const response = await fetch("/api/admin/library/books",{headers:{Accept:"application/json"},credentials:"same-origin",cache:"no-store"});
-        if (!response.ok) return;
+        if (!response.ok) return false;
         const data = await response.json().catch(()=>({}));
-        if (!Array.isArray(data.books)) return;
+        if (!Array.isArray(data.books)) return false;
         admin.replaceChildren();
         admin.hidden = false;
         admin.append(el("h3","","إدارة الكتب والمراجع — مساحة المالك"));
@@ -414,8 +424,37 @@
           existing.appendChild(item);
         });
         admin.appendChild(existing);
-      }catch(_){ /* owner workspace is hidden when the owner session or Tigris storage is unavailable */ }
+        admin.hidden = false;
+        adminLogin.hidden = true;
+        adminToggle.textContent = "وضع إدارة الكتب مفعّل";
+        adminToggle.setAttribute("aria-expanded", "true");
+        return true;
+      }catch(error){
+        admin.hidden = true;
+        status.textContent = error?.message || "تعذر تحميل أدوات إدارة الكتب والمراجع.";
+        return false;
+      }
     }
+    adminToggle.addEventListener("click", async () => {
+      adminToggle.disabled = true;
+      try {
+        const sessionResponse = await fetch("/api/admin/github/session", {headers:{Accept:"application/json"},credentials:"same-origin",cache:"no-store"});
+        const session = await sessionResponse.json().catch(()=>({}));
+        if (!sessionResponse.ok || session.authenticated !== true || session.admin !== true || session.owner !== "alabqry55") {
+          admin.hidden = true;
+          adminLogin.hidden = false;
+          adminToggle.setAttribute("aria-expanded", "false");
+          return;
+        }
+        const activated = await loadAdmin();
+        if (!activated) throw new Error("تم التحقق من حساب المالك، لكن تعذر تحميل لوحة إدارة الكتب. تحقق من خدمة الكتب وربط قاعدة Preview.");
+      } catch (error) {
+        admin.hidden = true;
+        status.textContent = error?.message || "تعذر التحقق من صلاحية الإدارة الآن.";
+      } finally {
+        adminToggle.disabled = false;
+      }
+    });
     async function reloadPublic() {
       const response=await fetch("/api/library/books",{headers:{Accept:"application/json"},credentials:"same-origin",cache:"no-store"});
       const data=await response.json().catch(()=>({}));
