@@ -59,6 +59,9 @@ test("admin book writes require owner OAuth, same-origin multipart, and validate
   assert.ok(adminApi.includes("MAX_PDF = 100 * 1024 * 1024"));
   assert.ok(adminApi.includes("MAX_COVER = 5 * 1024 * 1024"));
   assert.ok(adminApi.includes("PDF_EXCEPTION_REQUIRED"));
+  assert.ok(adminApi.includes("allowLargePdf: largeFileException && Boolean(largeFileExceptionReason)"));
+  assert.ok(adminApi.includes("large_pdf_exception=approved"));
+  assert.ok(adminApi.includes("reason="+largeFileExceptionReason"));
   assert.ok(adminApi.includes("large_pdf_exception=approved"));
   assert.ok(adminApi.includes("largeFileExceptionReason"));
   assert.ok(booksUi.includes("MAX_PDF_BYTES = 100 * 1024 * 1024"));
