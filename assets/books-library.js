@@ -361,7 +361,7 @@
         const pdf=field(form,"ملف الكتاب PDF * — الحد المعتاد 100 MB","pdf","file");pdf.accept=".pdf,application/pdf";pdf.required=true;
         const cover=field(form,"غلاف الكتاب (اختياري) — الحد 5 MB","cover","file");cover.accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp";
         const exception=field(form,"تفعيل استثناء إداري لكتاب يتجاوز 100 MB","large_file_exception","checkbox",true);exception.value="yes";
-        const exceptionReason=field(form,"سبب الاستثناء الإداري (إلزامي عند تجاوز 100 MB)","large_file_exception_reason","textarea",true);
+        const exceptionReason=field(form,"سبب الاستثناء الإداري (اختياري)","large_file_exception_reason","textarea",true);
         exceptionReason.maxLength=1000;
         const submit=el("button","","حفظ الكتاب");
         submit.type="submit";
@@ -373,9 +373,9 @@
           formStatus.textContent="جارٍ حفظ الكتاب والتحقق من الملف...";
           const pdfFile=pdf.files && pdf.files[0];
           const coverFile=cover.files && cover.files[0];
-          if(pdfFile && pdfFile.size>MAX_PDF_BYTES && (!exception.checked || !exceptionReason.value.trim())){formStatus.textContent="الكتاب يتجاوز 100 MB؛ فعّل الاستثناء الإداري واكتب السبب.";submit.disabled=false;return;}
+          if(pdfFile && pdfFile.size>MAX_PDF_BYTES && !exception.checked){formStatus.textContent="الكتاب يتجاوز 100 MB؛ يلزم تفعيل الاستثناء الإداري للمتابعة.";submit.disabled=false;return;}
           if(coverFile && coverFile.size>MAX_COVER_BYTES){formStatus.textContent="حجم الغلاف يتجاوز الحد المعتمد 5 MB.";submit.disabled=false;return;}
-          if(exception.checked && (!pdfFile || pdfFile.size<=MAX_PDF_BYTES || !exceptionReason.value.trim())){formStatus.textContent="لا يُستخدم الاستثناء إلا لكتاب PDF يتجاوز 100 MB مع توثيق السبب.";submit.disabled=false;return;}
+          if(exception.checked && (!pdfFile || pdfFile.size<=MAX_PDF_BYTES)){formStatus.textContent="لا يُستخدم الاستثناء إلا لكتاب PDF يتجاوز 100 MB.";submit.disabled=false;return;}
           const body=new FormData(form);
           body.set("action","save");
           try{
