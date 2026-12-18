@@ -18,6 +18,9 @@
     .abq-book-actions a,.abq-books-admin button{display:inline-flex;align-items:center;justify-content:center;padding:.65rem .85rem;border:1px solid #b88a2b;border-radius:10px;background:#173b2d;color:#fff;text-decoration:none;font:inherit;font-weight:700;cursor:pointer}
     .abq-books-note{padding:.8rem 1rem;border-right:3px solid #b88a2b;border-radius:8px;background:#fbfaf5;line-height:1.9}
     .abq-books-admin{margin:1.2rem 0;padding:1rem;border:2px solid #2563eb;border-radius:15px;background:#f8fafc}
+    .abq-books-admin-toggle{display:block;width:100%;margin:1rem 0;padding:.8rem 1rem;border:2px solid #d7ad48;border-radius:12px;background:linear-gradient(135deg,#102342,#1b3a60);color:#ffedbd;font:inherit;font-weight:900;cursor:pointer}
+    .abq-books-admin-login{border-color:#d7ad48;background:#fffdf7}
+    .abq-books-admin-toggle:disabled{opacity:.65;cursor:wait}
     .abq-books-admin form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:.7rem}
     .abq-books-admin label{display:grid;gap:.35rem;font-weight:700}
     .abq-books-admin label.wide{grid-column:1/-1}
