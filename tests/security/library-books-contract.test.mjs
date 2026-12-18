@@ -59,7 +59,9 @@ test("admin book writes require owner OAuth, same-origin multipart, and validate
   assert.ok(adminApi.includes("MAX_PDF = 100 * 1024 * 1024"));
   assert.ok(adminApi.includes("MAX_COVER = 5 * 1024 * 1024"));
   assert.ok(adminApi.includes("PDF_EXCEPTION_REQUIRED"));
-  assert.ok(adminApi.includes("allowLargePdf: largeFileException && Boolean(largeFileExceptionReason)"));
+  assert.ok(adminApi.includes("allowLargePdf: largeFileException"));
+  assert.ok(!adminApi.includes("!largeFileExceptionReason"));
+  assert.ok(adminApi.includes("optional_reason="));
   assert.ok(adminApi.includes("large_pdf_exception=approved"));
   assert.ok(adminApi.includes('reason="+largeFileExceptionReason'));
   assert.ok(adminApi.includes("large_pdf_exception=approved"));
@@ -67,6 +69,8 @@ test("admin book writes require owner OAuth, same-origin multipart, and validate
   assert.ok(booksUi.includes("MAX_PDF_BYTES = 100 * 1024 * 1024"));
   assert.ok(booksUi.includes("MAX_COVER_BYTES = 5 * 1024 * 1024"));
   assert.ok(booksUi.includes("large_file_exception_reason"));
+  assert.ok(booksUi.includes("سبب الاستثناء الإداري (اختياري)"));
+  assert.ok(!booksUi.includes("exceptionReason.value.trim()"));
   assert.ok(adminApi.includes("لا يمكن نشر كتاب قبل توثيق الإذن أو الملكية العامة"));
 });
 
