@@ -2,8 +2,8 @@ import { readOwnerSession } from "../../../_lib/admin-auth.js";
 import { deleteTigrisObject, isTigrisConfigured, putTigrisObject } from "../../../_lib/tigris-storage.js";
 
 const OWNER = "alabqry55";
-const MAX_PDF = 25 * 1024 * 1024;
-const MAX_COVER = 3 * 1024 * 1024;
+const MAX_PDF = 100 * 1024 * 1024;
+const MAX_COVER = 5 * 1024 * 1024;
 const MAX_LIBRARY_STORAGE = 4 * 1024 * 1024 * 1024;
 const json = (data, status = 200) => new Response(JSON.stringify(data), {
   status,
@@ -12,10 +12,10 @@ const json = (data, status = 200) => new Response(JSON.stringify(data), {
 const validId = value => /^[A-Za-z0-9_-]{1,80}$/.test(String(value || ""));
 const cleanName = value => String(value || "file").replace(/[^\p{L}\p{N}._ -]/gu, "_").replace(/[\r\n]/g, "_").slice(0,120);
 
-async function inspectFile(file, kind) {
+async function inspectFile(file, kind, options = {}) {
   if (!file || typeof file.arrayBuffer !== "function" || file.size < 1) throw new Error("EMPTY_FILE");
   const limit = kind === "pdf" ? MAX_PDF : MAX_COVER;
-  if (file.size > limit) throw new Error("FILE_TOO_LARGE");
+  if (file.size > limit && !(kind === "pdf" && options.allowLargePdf === true)) throw new Error("FILE_TOO_LARGE");
   const bytes = new Uint8Array(await file.arrayBuffer());
   const starts = (values) => values.every((value,index) => bytes[index] === value);
   let mime = "";
@@ -84,6 +84,9 @@ export async function onRequest({ request, env }) {
     const publicationYear = publicationYearRaw ? Number(publicationYearRaw) : null;
     const pageCount = pageCountRaw ? Number(pageCountRaw) : null;
     const language = String(form.get("language") || "ar").slice(0,20);
+    const largeFileException = String(form.get("large_file_exception") || "") === "yes";
+    const largeFileExceptionReason = String(form.get("large_file_exception_reason") || "").trim();
+    if (largeFileExceptionReason.length > 1000) return json({ error: "سبب الاستثناء يجب ألا يتجاوز 1000 حرف." }, 400);
     if (!title || title.length > 240 || author.length > 180 || publisher.length > 180 || description.length > 5000 || rightsNote.length > 2000) return json({ error: "بيانات الكتاب غير مكتملة أو تجاوزت الحدود." }, 400);
     if (!["authorized","public_domain","permission_pending","unknown"].includes(rightsStatus)) return json({ error: "Invalid rights status." }, 400);
     if (!["public","member","private"].includes(accessLevel) || !["draft","published"].includes(status)) return json({ error: "Invalid access or publication status." }, 400);
@@ -98,7 +101,8 @@ export async function onRequest({ request, env }) {
     const uploads = [];
     for (const [kind,file] of [["pdf",pdf],["cover",cover]]) {
       if (file && typeof file.arrayBuffer === "function" && file.size > 0) {
-        const checked = await inspectFile(file,kind);
+        if (kind === "pdf" && file.size > MAX_PDF && (!largeFileException || !largeFileExceptionReason)) throw new Error("PDF_EXCEPTION_REQUIRED");
+        const checked = await inspectFile(file,kind,{allowLargePdf: largeFileException && Boolean(largeFileExceptionReason)});
         const key = "books/" + id + "/" + kind + "/" + crypto.randomUUID();
         uploads.push({kind,key,file,checked});
       }
@@ -115,6 +119,8 @@ export async function onRequest({ request, env }) {
       const projectedBytes = Number(usage?.total_bytes || 0) - currentBookBytes + retainedBytes + incomingBytes;
       if (projectedBytes > MAX_LIBRARY_STORAGE) return json({ error: "تم بلوغ حد التخزين الوقائي للمكتبة (4 GiB) للحفاظ على الخطة المجانية." }, 413);
     }
+    const exceptionUsed = uploads.some(item => item.kind === "pdf" && item.file.size > MAX_PDF);
+    if (largeFileException && (!exceptionUsed || !largeFileExceptionReason)) return json({ error: "لا يُسجل الاستثناء إلا لملف PDF يتجاوز 100 MB مع ذكر السبب." }, 400);
     const oldStatus = status === "published" ? "published" : "draft";
     const statements = [
       env.DB.prepare(
@@ -143,7 +149,8 @@ export async function onRequest({ request, env }) {
     }
     return json({ ok: true, id, created: !existing, updated: Boolean(existing), uploaded: uploads.map(item => item.kind), verified: true });
   } catch (error) {
-    if (error?.message === "FILE_TOO_LARGE") return json({ error: "حجم الملف يتجاوز الحد المسموح (PDF 25MB، الغلاف 3MB)." }, 413);
+    if (error?.message === "PDF_EXCEPTION_REQUIRED") return json({ error: "حجم الكتاب يتجاوز 100 MB. فعّل الاستثناء الإداري وسجّل سببه قبل الرفع." }, 413);
+    if (error?.message === "FILE_TOO_LARGE") return json({ error: "تجاوز الملف الحد المسموح: PDF 100 MB دون استثناء، والغلاف 5 MB." }, 413);
     if (error?.message === "INVALID_FILE_TYPE") return json({ error: "نوع الملف أو محتواه غير صالح. PDF للكتاب وPNG/JPEG/WebP للغلاف." }, 415);
     if (error?.message === "EMPTY_FILE") return json({ error: "الملف المرفق فارغ." }, 400);
     console.error("[admin-library-books] save failed", error);
