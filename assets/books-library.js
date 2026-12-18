@@ -1,6 +1,8 @@
 (() => {
   "use strict";
   const initialized = new WeakSet();
+  const MAX_PDF_BYTES = 100 * 1024 * 1024;
+  const MAX_COVER_BYTES = 5 * 1024 * 1024;
   const css = `
     .abq-library-mode-nav{display:flex;gap:.65rem;flex-wrap:wrap;margin:1rem 0;padding:.65rem;border:2px solid #2563eb;border-radius:16px;background:#f8fafc}
     .abq-library-mode-nav button{flex:1 1 220px;padding:.85rem 1rem;border:1px solid #b88a2b;border-radius:12px;background:#fff;color:#173b2d;font:inherit;font-weight:800;cursor:pointer}
@@ -356,8 +358,11 @@
         [["draft","مسودة"],["published","منشور"]].forEach(([value,label])=>{const o=el("option","",label);o.value=value;state.appendChild(o);});
         const stateLabel=el("label","","حالة الكتاب");stateLabel.appendChild(state);form.appendChild(stateLabel);
         field(form,"ملاحظة حقوق النشر","rights_note","textarea",true);
-        const pdf=field(form,"ملف الكتاب PDF *","pdf","file");pdf.accept=".pdf,application/pdf";pdf.required=true;
-        const cover=field(form,"غلاف الكتاب (اختياري)","cover","file");cover.accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp";
+        const pdf=field(form,"ملف الكتاب PDF * — الحد المعتاد 100 MB","pdf","file");pdf.accept=".pdf,application/pdf";pdf.required=true;
+        const cover=field(form,"غلاف الكتاب (اختياري) — الحد 5 MB","cover","file");cover.accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp";
+        const exception=field(form,"تفعيل استثناء إداري لكتاب يتجاوز 100 MB","large_file_exception","checkbox",true);exception.value="yes";
+        const exceptionReason=field(form,"سبب الاستثناء الإداري (اختياري)","large_file_exception_reason","textarea",true);
+        exceptionReason.maxLength=1000;
         const submit=el("button","","حفظ الكتاب");
         submit.type="submit";
         form.appendChild(submit);
@@ -366,6 +371,11 @@
           event.preventDefault();
           submit.disabled=true;
           formStatus.textContent="جارٍ حفظ الكتاب والتحقق من الملف...";
+          const pdfFile=pdf.files && pdf.files[0];
+          const coverFile=cover.files && cover.files[0];
+          if(pdfFile && pdfFile.size>MAX_PDF_BYTES && !exception.checked){formStatus.textContent="الكتاب يتجاوز 100 MB؛ يلزم تفعيل الاستثناء الإداري للمتابعة.";submit.disabled=false;return;}
+          if(coverFile && coverFile.size>MAX_COVER_BYTES){formStatus.textContent="حجم الغلاف يتجاوز الحد المعتمد 5 MB.";submit.disabled=false;return;}
+          if(exception.checked && (!pdfFile || pdfFile.size<=MAX_PDF_BYTES)){formStatus.textContent="لا يُستخدم الاستثناء إلا لكتاب PDF يتجاوز 100 MB.";submit.disabled=false;return;}
           const body=new FormData(form);
           body.set("action","save");
           try{
