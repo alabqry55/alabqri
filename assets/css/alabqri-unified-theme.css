@@ -28,3 +28,50 @@ body>footer.abq-footer-unified-frame{border-color:var(--abq-gold)!important;box-
 #abq-fixed-whatsapp a,#abq-quran-radio button{box-shadow:0 6px 18px rgba(3,20,42,.24)!important}
 @media(max-width:768px){body>header.bg-white{border-radius:0 0 17px 17px!important}body>header.bg-white .abq-header-brand-license-frame{padding:7px!important;border-radius:15px!important}body>header.bg-white .main-tabs-nav{border-radius:13px!important;padding:5px!important}body>header.bg-white .main-tabs-nav .nav-btn{min-height:38px!important;font-size:11px!important;white-space:normal!important}main.main-tabs-content{padding-left:9px!important;padding-right:9px!important}main.main-tabs-content>.tab-content{padding-top:10px!important;padding-bottom:18px!important}.tab-content .hero-bg{border-radius:16px!important}#azkar-app{padding:6px;border-radius:16px}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+
+/* High-specificity final overrides: the legacy page contains later/stronger !important rules. */
+html body>header.bg-white,
+html body>header.bg-white>div.container.mx-auto{
+  background:linear-gradient(112deg,#061936 0%,#103d70 52%,#061936 100%)!important;
+  color:#fff!important;border-color:var(--abq-gold)!important;
+}
+html body>header.bg-white div.abq-header-brand-license-frame{
+  background:linear-gradient(115deg,rgba(3,18,42,.97),rgba(13,54,94,.98))!important;
+  border:2px solid var(--abq-gold)!important;border-radius:22px!important;
+  box-shadow:inset 0 0 0 2px rgba(255,226,150,.13),0 8px 20px rgba(0,0,0,.2)!important;
+}
+html body>header.bg-white div.abq-header-brand-license-frame>nav.main-tabs-nav,
+html body>header.bg-white>div.container.mx-auto>nav.main-tabs-nav{
+  background:linear-gradient(110deg,#061936,#103b69,#061936)!important;
+  border:2px solid var(--abq-gold)!important;border-radius:18px!important;
+  box-shadow:0 7px 18px rgba(3,18,42,.25),inset 0 0 0 1px rgba(255,235,180,.18)!important;
+}
+html body>header.bg-white div.abq-header-brand-license-frame>nav.main-tabs-nav>.nav-btn,
+html body>header.bg-white>div.container.mx-auto>nav.main-tabs-nav>.nav-btn{
+  color:#fff2c8!important;background:transparent!important;
+  border:1px solid rgba(217,173,72,.45)!important;border-radius:11px!important;
+  box-shadow:none!important;
+}
+html body>header.bg-white div.abq-header-brand-license-frame>nav.main-tabs-nav>.nav-btn.active,
+html body>header.bg-white>div.container.mx-auto>nav.main-tabs-nav>.nav-btn.active{
+  color:#102746!important;background:linear-gradient(135deg,#fff0b0,#d8a83e)!important;
+  border:1px solid #ffdf82!important;box-shadow:0 4px 13px rgba(0,0,0,.22)!important;
+}
+html body>header.bg-white .abq-header-platform-title,
+html body>header.bg-white .abq-header-center-name{color:#fff4cf!important}
+html body>header.bg-white .abq-header-title-sub,
+html body>header.bg-white .abq-header-license-text{color:var(--abq-gold-light)!important}
+html body main.main-tabs-content{background:transparent!important}
+html body main.main-tabs-content>.tab-content .hero-bg{
+  background:linear-gradient(115deg,#071d42 0%,#104777 55%,#0a2b50 100%)!important;
+  border:2px solid var(--abq-gold)!important;border-radius:22px!important;
+  box-shadow:var(--abq-shadow),inset 0 0 0 1px rgba(255,232,169,.16)!important;
+}
+html body main.main-tabs-content>.tab-content .section-title{
+  color:#10365f!important;
+}
+@media(max-width:768px){
+ html body>header.bg-white div.abq-header-brand-license-frame{border-radius:15px!important}
+ html body>header.bg-white div.abq-header-brand-license-frame>nav.main-tabs-nav{border-radius:13px!important}
+ html body main.main-tabs-content>.tab-content .hero-bg{border-radius:16px!important}
+}
