@@ -39,7 +39,7 @@
  const ids=['home','qualifications','doors','courses','articles','matrix','azkar','contact'];
  let queued=false;
  function syncHashTab(){
-  const id=(window.location.hash||'').slice(1);
+  const params=new URLSearchParams(window.location.search);\n  const id=(params.get('tab')|| (window.location.hash||'').slice(1));
   if(!ids.includes(id)) return;
   if(typeof window.switchTab==='function') window.switchTab(id,true);
   if(typeof window.abqShowMainTab==='function') window.abqShowMainTab(id);
