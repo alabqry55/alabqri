@@ -14822,7 +14822,9 @@ function applyTab(tabId){
     readNavState();
     /* No relocation needed: the duplicate desktop contact host was removed. */
     const hash=(location.hash||'').replace('#','');
-    const initial=ABQ_MAIN_TABS.includes(hash)?hash:(ABQ_MAIN_TABS.includes(abqCurrentMainTab)?abqCurrentMainTab:'home');
+    const queryTab=(new URLSearchParams(location.search)).get('tab')||'';
+    const requested=ABQ_MAIN_TABS.includes(queryTab)?queryTab:hash;
+    const initial=ABQ_MAIN_TABS.includes(requested)?requested:(ABQ_MAIN_TABS.includes(abqCurrentMainTab)?abqCurrentMainTab:'home');
     applyTab(initial);
     abqCurrentMainTab=initial;
 
