@@ -54,7 +54,7 @@
    });
   }
   document.querySelectorAll('.main-tabs-nav .nav-btn').forEach(function(btn){
-   const match=(btn.getAttribute('onclick')||'').match(/switchTab\\(['"]([^'"]+)['"]\\)/);
+   const match=(btn.getAttribute('onclick')||'').match(/switchTab\(['"]([^'"]+)['"]\)/);
    const active=!!match&&match[1]===id;
    btn.classList.toggle('active',active);
    btn.setAttribute('aria-selected',active?'true':'false');
