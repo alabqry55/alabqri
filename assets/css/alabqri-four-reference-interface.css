@@ -412,3 +412,50 @@ body>header:not(#azkar-app header):before{
  .main-tabs-content>section.tab-content{padding:10px!important;border-radius:15px!important}
  .main-tabs-content>section.tab-content>.abq-page-hero{padding:18px 13px!important}
 }
+
+
+/* ===== Reference QA correction: legible navigation and balanced desktop canvas ===== */
+.main-tabs-nav .nav-btn .abq-tab-label,
+.main-tabs-nav .nav-btn span:not(.abq-tab-icon),
+.main-tabs-nav .nav-btn .abq-tab-label *{
+  color:#17385c!important;
+  -webkit-text-fill-color:#17385c!important;
+  opacity:1!important;
+  visibility:visible!important;
+  text-shadow:none!important;
+  filter:none!important;
+  background:none!important;
+  background-image:none!important;
+  -webkit-background-clip:border-box!important;
+  background-clip:border-box!important;
+}
+.main-tabs-nav .nav-btn.active .abq-tab-label,
+.main-tabs-nav .nav-btn.active span:not(.abq-tab-icon){
+  color:#102f53!important;
+  -webkit-text-fill-color:#102f53!important;
+  font-weight:900!important;
+}
+.main-tabs-nav .nav-btn .abq-tab-icon{
+  opacity:1!important;visibility:visible!important;
+  -webkit-text-fill-color:initial!important;
+}
+@media(min-width:1001px){
+ .main-tabs-content>section.tab-content:not(#home):not(#azkar) .max-w-7xl,
+ .main-tabs-content>section.tab-content:not(#home):not(#azkar) .max-w-6xl,
+ .main-tabs-content>section.tab-content:not(#home):not(#azkar) .max-w-5xl{
+   width:100%!important;max-width:none!important;
+ }
+ #articles .abq-library-navigation,
+ #articles #abq-articles-list{width:100%!important;max-width:none!important}
+ #articles #abq-articles-list{grid-template-columns:repeat(3,minmax(0,1fr))!important}
+ #doors .grid{width:100%!important}
+}
+@media(max-width:1000px){
+ .main-tabs-nav .nav-btn .abq-tab-label{
+  color:#17385c!important;-webkit-text-fill-color:#17385c!important;
+  opacity:1!important;visibility:visible!important;text-shadow:none!important;
+ }
+ .main-tabs-nav .nav-btn.active .abq-tab-label{
+  color:#102f53!important;-webkit-text-fill-color:#102f53!important;
+ }
+}
