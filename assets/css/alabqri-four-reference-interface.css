@@ -135,3 +135,44 @@ body>header:not(#azkar-app header):before{
  #azkar #azkar-app main>div.sticky .grid button{min-height:56px}
 }
 @media(prefers-reduced-motion:reduce){.main-tabs-nav .nav-btn{transition:none!important}}
+
+/* Desktop content-stage correction: keep the article workspace fluid.
+   The header/nav may span the viewport while the main stage must not collapse
+   to the intrinsic width of its children. */
+html,body{width:100%;min-width:320px}
+main.main-tabs-content,
+.main-tabs-content{
+ width:calc(100% - 32px)!important;
+ max-width:1320px!important;
+ min-width:0!important;
+ margin-inline:auto!important;
+ box-sizing:border-box!important;
+}
+.main-tabs-content>section.tab-content{
+ width:100%!important;
+ max-width:none!important;
+ min-width:0!important;
+ box-sizing:border-box!important;
+}
+#articles{
+ width:100%!important;
+ max-width:none!important;
+}
+#articles>.hero-bg{
+ width:100%!important;
+ box-sizing:border-box!important;
+}
+#articles #abq-articles-list{
+ width:100%!important;
+ display:grid!important;
+ grid-template-columns:repeat(3,minmax(0,1fr))!important;
+ align-items:stretch!important;
+}
+@media(max-width:900px){
+ main.main-tabs-content,.main-tabs-content{width:calc(100% - 20px)!important}
+ #articles #abq-articles-list{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+}
+@media(max-width:560px){
+ main.main-tabs-content,.main-tabs-content{width:calc(100% - 12px)!important}
+ #articles #abq-articles-list{grid-template-columns:1fr!important}
+}
