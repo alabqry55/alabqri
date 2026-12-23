@@ -237,19 +237,41 @@ export async function onRequest({request, env}) {
       if (duplicate) return json({error:"يوجد مقال آخر بالعنوان نفسه. عدّل المقال الموجود بدل إنشاء نسخة مكررة.", duplicateId:duplicate.id},409);
       const canonicalDuplicate = canonicalArticles.find(item => item.id !== String(a.id) && normalizeTitle(item.title) === normalizedNewTitle);
       if (canonicalDuplicate) return json({error:"العنوان موجود بالفعل ضمن المقالات المرجعية؛ راجع المقال الحالي بدل تكراره.", duplicateId:canonicalDuplicate.id},409);
-      await env.DB.batch([
+      const statements = [
         env.DB.prepare(`INSERT INTO articles(id,title,category,date,excerpt,content,scheduled_at,tags_json,seo_title,seo_description,seo_keywords,canonical_url,og_image,updated_at)
           VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,CURRENT_TIMESTAMP)
           ON CONFLICT(id) DO UPDATE SET title=excluded.title,category=excluded.category,date=excluded.date,excerpt=excluded.excerpt,content=excluded.content,scheduled_at=excluded.scheduled_at,tags_json=excluded.tags_json,seo_title=excluded.seo_title,seo_description=excluded.seo_description,seo_keywords=excluded.seo_keywords,canonical_url=excluded.canonical_url,og_image=excluded.og_image,updated_at=CURRENT_TIMESTAMP`)
-          .bind(String(a.id),a.title.trim(),a.category,a.date,a.excerpt,a.content,scheduledAt,JSON.stringify(metadata.tags),metadata.seoTitle,metadata.seoDescription,metadata.seoKeywords,metadata.canonicalUrl,metadata.ogImage),
-        env.DB.prepare("INSERT INTO article_admin_audit(actor,action,article_id,details) VALUES(?1,?2,?3,?4)")
-          .bind(ownerSession.login,scheduledAt ? "schedule_or_update" : "publish_or_update",String(a.id),String(scheduledAt || "published").slice(0,500))
-      ]);
+          .bind(String(a.id),a.title.trim(),a.category,a.date,a.excerpt,a.content,scheduledAt,JSON.stringify(metadata.tags),metadata.seoTitle,metadata.seoDescription,metadata.seoKeywords,metadata.canonicalUrl,metadata.ogImage)
+      ];
+      if (classification) {
+        statements.push(env.DB.prepare(`INSERT INTO library_article_classification
+          (article_id,primary_section_id,primary_specialty_id,content_type_id,editorial_status,editorial_note)
+          VALUES(?1,?2,?3,?4,'pending_review','')
+          ON CONFLICT(article_id) DO UPDATE SET
+            primary_section_id=excluded.primary_section_id,
+            primary_specialty_id=excluded.primary_specialty_id,
+            content_type_id=excluded.content_type_id,
+            updated_at=CURRENT_TIMESTAMP`)
+          .bind(String(a.id),classification.primarySectionId,classification.primarySpecialtyId,classification.contentTypeId));
+      }
+      const auditDetails = classification ? JSON.stringify({scheduledAt:scheduledAt || null,classification}) : String(scheduledAt || "published").slice(0,500);
+      statements.push(env.DB.prepare("INSERT INTO article_admin_audit(actor,action,article_id,details) VALUES(?1,?2,?3,?4)")
+        .bind(ownerSession.login,classification ? "save_and_classify" : (scheduledAt ? "schedule_or_update" : "publish_or_update"),String(a.id),auditDetails));
+      await env.DB.batch(statements);
       const saved = await env.DB.prepare("SELECT id,title,category,date,excerpt,content,scheduled_at,tags_json,seo_title,seo_description,seo_keywords,canonical_url,og_image FROM articles WHERE id=?1").bind(String(a.id)).first();
       if (!saved || saved.title !== a.title.trim() || saved.category !== a.category || saved.date !== a.date || saved.excerpt !== a.excerpt || saved.content !== a.content || (saved.scheduled_at || null) !== scheduledAt || saved.tags_json !== JSON.stringify(metadata.tags) || saved.seo_title !== metadata.seoTitle || saved.seo_description !== metadata.seoDescription || saved.seo_keywords !== metadata.seoKeywords || (saved.canonical_url || "") !== metadata.canonicalUrl || (saved.og_image || "") !== metadata.ogImage) {
         return json({error:"Article save could not be verified in D1."},503);
       }
-      return json({ok:true,id:a.id,scheduledAt,verified:true});
+      let verifiedClassification = null;
+      if (classification) {
+        verifiedClassification = await env.DB.prepare("SELECT primary_section_id,primary_specialty_id,content_type_id FROM library_article_classification WHERE article_id=?1").bind(String(a.id)).first();
+        if (!verifiedClassification || verifiedClassification.primary_section_id !== classification.primarySectionId ||
+            (verifiedClassification.primary_specialty_id || null) !== classification.primarySpecialtyId ||
+            verifiedClassification.content_type_id !== classification.contentTypeId) {
+          return json({error:"تم حفظ المقال، لكن تعذر التحقق من التصنيف المرتبط به."},503);
+        }
+      }
+      return json({ok:true,id:a.id,scheduledAt,classification:verifiedClassification,verified:true});
     }
     if (body.action === "saveMany" || body.action === "seedSchedule") {
       const incoming = body.action === "seedSchedule" ? scheduledArticles : body.articles;
