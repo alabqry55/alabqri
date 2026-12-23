@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { webcrypto } from "node:crypto";
 import { onRequest } from "../../functions/api/articles.js";
+import { readFile } from "node:fs/promises";
 
 globalThis.crypto ||= webcrypto;
 const SECRET = "local-test-secret-with-at-least-32-characters";
@@ -109,4 +110,15 @@ test("legacy article save remains backward compatible when classification is omi
   assert.equal(db.articles.size,1);
   assert.equal(db.classifications.size,0);
   assert.equal(db.batches[0].length,2,"legacy save keeps article and audit only");
+});
+
+test("article editor exposes the three persisted classification fields and submits their identifiers",async()=>{
+  const ui=await readFile(new URL("../../assets/articles-library.js",import.meta.url),"utf8");
+  assert.ok(ui.includes('classificationField("القسم الرئيسي المعتمد","primarySectionId"'));
+  assert.ok(ui.includes('classificationField("التخصص الفرعي (اختياري)","primarySpecialtyId"'));
+  assert.ok(ui.includes('classificationField("نوع المحتوى","contentTypeId"'));
+  assert.ok(ui.includes("primarySectionId: primarySectionField.select.value"));
+  assert.ok(ui.includes("primarySpecialtyId: primarySpecialtyField.select.value || null"));
+  assert.ok(ui.includes("contentTypeId: contentTypeField.select.value"));
+  assert.ok(ui.includes("classificationsByArticle.set(String(article.id)"));
 });
