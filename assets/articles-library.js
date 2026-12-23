@@ -615,10 +615,13 @@
         function render() {
           renderSections();
           renderAdminWorkspace();
+          const now = Date.now();
           const publishedTotalCount = articles.filter(article => {
-            if (!article.scheduled_at) return true;
+            // An absent schedule means immediate publication. A present but invalid
+            // schedule is not proof of publication and must not inflate the public total.
+            if (article.scheduled_at == null || article.scheduled_at === "") return true;
             const scheduledTime = Date.parse(article.scheduled_at);
-            return !Number.isFinite(scheduledTime) || scheduledTime <= Date.now();
+            return Number.isFinite(scheduledTime) && scheduledTime <= now;
           }).length;
           publishedTotal.textContent = "إجمالي المقالات والأبحاث المنشورة والمتاحة للعرض: " + publishedTotalCount;
           if (taxonomy) {
