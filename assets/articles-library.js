@@ -1118,6 +1118,14 @@
             const session = await sessionResponse.json().catch(()=>({}));
             if (!sessionResponse.ok || !session.admin || session.owner !== "alabqry55") { showAdminLogin(); return; }
             loginPanel.hidden = true;
+            try {
+              const taxonomyResponse = await fetch("/api/library/taxonomy", {headers:{"Accept":"application/json"},credentials:"same-origin",cache:"no-store"});
+              const ownerTaxonomy = await taxonomyResponse.json().catch(()=>null);
+              if (taxonomyResponse.ok && ownerTaxonomy?.available === true && Array.isArray(ownerTaxonomy.classifications)) {
+                classificationsByArticle.clear();
+                ownerTaxonomy.classifications.forEach(item=>classificationsByArticle.set(String(item.article_id),item));
+              }
+            } catch (_) { /* keep the already loaded public classification map */ }
             const response = await fetch("/api/articles", {headers:{"Accept":"application/json"},credentials:"same-origin",cache:"no-store"});
             const data = await response.json().catch(()=>({}));
             if (!response.ok || !Array.isArray(data.articles) || !data.admin) throw new Error(data.fallback ? "نسخة المعاينة لا تتصل بقاعدة D1 عبر binding باسم DB؛ لم يتم حفظ أو تغيير أي مقال." : (data.error || "تعذر تحميل المقالات المجدولة."));
