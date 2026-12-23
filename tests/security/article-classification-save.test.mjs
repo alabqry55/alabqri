@@ -23,6 +23,7 @@ function mockDb({missingTaxonomy=false}={}) {
     let values=[];
     return {
       sql,
+      get values(){return values;},
       bind(...args){values=args;return this;},
       async run(){return {success:true};},
       async all(){
