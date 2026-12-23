@@ -1069,8 +1069,9 @@
           creatingArticle = false;
           editForm.elements.id.value = article.id;
           editForm.elements.title.value = article.title || "";
-          editCategory.value = article.category || "موضوعات معرفية";
           const savedClassification = classificationsByArticle.get(String(article.id)) || {};
+          const classifiedSection = legacySectionDefinitions.find(item=>item.id===String(savedClassification.primary_section_id || ""));
+          editCategory.value = classifiedSection?.category || article.category || "موضوعات معرفية";
           const legacySection = legacySectionDefinitions.find(item=>item.category===editCategory.value);
           primarySectionField.select.value = savedClassification.primary_section_id || legacySection?.id || "";
           syncSpecialties();
