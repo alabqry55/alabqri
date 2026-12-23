@@ -133,7 +133,7 @@ jobs:
           PY
           cat /tmp/alabqri-sync-preflight/inventory.md >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Retain encrypted-scope database snapshots as short-lived artifacts
+      - name: Retain short-lived database snapshot artifacts
         uses: actions/upload-artifact@v4
         with:
           name: alabqri-d1-full-sync-preflight-${{ github.run_id }}
