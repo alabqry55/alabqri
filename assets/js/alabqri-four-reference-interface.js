@@ -26,7 +26,7 @@
   'aqeedah-fiqh':['العقيدة والفقه والعلوم الشرعية'],
   'dhikr-balance':['الأذكار والاتزان','الذكر والإتزان الإيماني','الذكر والاتزان الإيماني'],
   'islamic-psychology-development':['التنمية البشرية','علم النفس الإسلامي والتنمية البشرية'],
-  'complementary-health':['التنمية البشرية والطب التكميلي'],
+  'complementary-health':['التنمية البشرية والطب التكميلي','الطب التكميلي'],
   'family-education':['الأسرة والتربية والعلاقات الإنسانية'],
   'research-studies':['البحث العلمي','الأبحاث والدراسات'],
   'knowledge-thought':['موضوعات معرفية','المعرفة والفكر','المعرفة والفكر والثقافة']
@@ -55,9 +55,9 @@
     const plate=document.createElement('div');plate.className='abq-section-title-plate';plate.textContent=labels[id];section.insertBefore(plate,section.firstElementChild);
    }
   });
-  const nav=document.querySelector('.main-tabs-nav');
-  if(nav){
-   nav.querySelectorAll('.nav-btn').forEach((btn,index)=>{
+  const navButtons=document.querySelector('.main-tabs-nav');
+  if(navButtons){
+   navButtons.querySelectorAll('.nav-btn').forEach((btn,index)=>{
     btn.setAttribute('aria-label',labels[ids[index]]||btn.textContent.trim());
     btn.setAttribute('aria-controls',ids[index]||'');
    });
@@ -83,14 +83,23 @@
    selected='all';searchTerm='';tools.querySelector('#abq-library-search').value='';
    tools.querySelectorAll('.abq-library-section-card').forEach(b=>b.classList.remove('is-selected'));filterLibrary();
   });
+  // The legacy article-list node is replaced asynchronously by .abq-articles-library.
+  // Observe the real renderer so the visual filter attaches after its cards exist.
+  const observer=new MutationObserver(()=>window.requestAnimationFrame(filterLibrary));
+  observer.observe(section,{childList:true,subtree:true});
  }
  function filterLibrary(){
-  const list=document.getElementById('abq-articles-list');if(!list)return;
+  const list=document.querySelector('#articles .abq-articles-library .abq-articles-grid');
+  if(!list)return;
   let shown=0;
   list.querySelectorAll('.abq-article-card').forEach(card=>{
-   const cat=norm(card.querySelector('.abq-article-category')?.textContent);
+   // The live renderer stores the section/category as the first metadata segment.
+   // It does not emit the obsolete .abq-article-category class.
+   const meta=card.querySelector('.abq-article-meta')?.textContent||'';
+   const cat=norm(meta.split('•')[0]||'');
    const hay=norm(card.textContent);
-   const matchesSection=selected==='all'||(aliases[selected]||[]).some(a=>norm(a)===cat||cat.includes(norm(a))||norm(a).includes(cat));
+   const sectionAliases=(aliases[selected]||[]).map(norm);
+   const matchesSection=selected==='all'||Boolean(cat&&sectionAliases.some(alias=>alias===cat||cat.includes(alias)||alias.includes(cat)));
    const matchesSearch=!searchTerm||hay.includes(searchTerm);
    const visible=matchesSection&&matchesSearch;card.hidden=!visible;if(visible)shown++;
   });
