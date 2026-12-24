@@ -16,7 +16,7 @@ function savePrefs(){try{localStorage.setItem(PREF,JSON.stringify({
 }))}catch{}}
 function isFav(id){return state.favorites.includes(id)}
 function selectedReciter(){const v=$("abq-qp-reciter")?.value;return state.reciters.find(x=>x.name===v||String(x.id)===String(v))}
-function selectedRead(){const r=selectedReciter();if(!r)return null;return r.source==="alqurancloud"?r:r}
+function selectedRead(){const readId=$("abq-qp-read")?.value;return state.reciters.find(x=>String(x.id)===String(readId))||selectedReciter()}
 function fill(el,items,placeholder){
  if(!el)return;el.innerHTML="";
  if(placeholder){const o=document.createElement("option");o.value="";o.textContent=placeholder;el.appendChild(o)}
