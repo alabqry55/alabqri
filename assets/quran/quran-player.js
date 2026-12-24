@@ -106,6 +106,28 @@ function inject(){
 #abq-quran-player .abq-qp-verse-panel{background:linear-gradient(145deg,#fbfdff,#eaf1fb)!important;border-color:#5275aa!important}
 #abq-quran-player .abq-qp-verse-head{color:#17366b!important}
 #abq-quran-player .abq-qp-verse{color:#123d35!important}
+
+/* ALABQRI — official logo royal-gold and blue-green palette */
+#abq-quran-player .abq-qp-card{
+ border-color:#d4af37!important;
+ background:radial-gradient(ellipse at 12% 50%,rgba(13,107,77,.34),transparent 35%),radial-gradient(ellipse at 88% 0,rgba(212,175,55,.2),transparent 36%),linear-gradient(128deg,#0f2f69 0%,#173f86 52%,#073b36 100%)!important;
+ box-shadow:0 16px 34px -18px rgba(4,14,43,.65),inset 0 0 0 2px rgba(255,224,143,.22)!important
+}
+#abq-quran-player .abq-qp-card:before{background-image:radial-gradient(rgba(212,175,55,.78) .7px,transparent .8px)!important}
+#abq-quran-player .abq-qp-head{border-color:rgba(212,175,55,.88)!important;background:linear-gradient(110deg,rgba(15,47,105,.98),rgba(7,59,54,.97))!important}
+#abq-quran-player .abq-qp-head:before{background:linear-gradient(145deg,rgba(212,175,55,.28),rgba(13,107,77,.45))!important;border-color:rgba(212,175,55,.7)!important}
+#abq-quran-player .abq-qp-kicker,#abq-quran-player .abq-qp-range-title,#abq-quran-player .abq-qp-field label,#abq-quran-player label{color:#f0d58e!important}
+#abq-quran-player .abq-qp-head:after{color:#e2bd62!important}
+#abq-quran-player select,#abq-quran-player input[type=search]{border-color:#d4af37!important}
+#abq-quran-player .abq-qp-range{border-color:rgba(212,175,55,.7)!important}
+#abq-quran-player .abq-qp-btn{border-color:#d4af37!important;background:linear-gradient(180deg,#fff9e8,#f0dfb0)!important;color:#0f2f69!important}
+#abq-quran-player .abq-qp-btn.primary{background:linear-gradient(135deg,#d4af37,#f2d77b)!important;color:#0f2f69!important;border-color:#ffe29a!important}
+#abq-quran-player .abq-qp-btn.gold{background:linear-gradient(135deg,#0d6b4d,#16845e)!important;color:#fff!important;border-color:#77c7a2!important}
+#abq-quran-player .abq-qp-status{color:#f6e9c7!important}
+#abq-quran-player .abq-qp-progress{accent-color:#d4af37!important}
+#abq-quran-player .abq-qp-verse-panel{background:linear-gradient(145deg,#fffdf5,#f4ead0)!important;border-color:#d4af37!important}
+#abq-quran-player .abq-qp-verse-head{color:#0f2f69!important}
+#abq-quran-player .abq-qp-verse{color:#0d5c43!important}
 </style>
 <div class="abq-qp-card">
 <header class="abq-qp-head"><div class="abq-qp-kicker">مَجْلِسُ العَبْقَرِيِّ لِلذِّكْرِ وَالتَّسْبِيح</div><h3 class="abq-qp-title">المصحف الصوتي — تلاوة وخشوع</h3><p class="abq-qp-subtitle">استمع إلى القرآن الكريم بصوت القراء وبالروايات المتاحة</p></header>
