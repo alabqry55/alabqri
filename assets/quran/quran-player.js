@@ -23,7 +23,7 @@ function fill(el,items,placeholder){
  items.forEach(x=>{const o=document.createElement("option");o.value=x.value;o.textContent=x.label;el.appendChild(o)})
 }
 function inject(){
- const target=$("azkar")||$("azkar-app"); if(!target)return false;
+ const target=$("azkar-app"); if(!target)return false;
  if($("abq-quran-player"))return true;
  const wrap=document.createElement("div");wrap.id="abq-quran-player";wrap.dir="rtl";
  wrap.innerHTML=`
@@ -59,6 +59,32 @@ function inject(){
 #abq-quran-player .abq-qp-meta{text-align:center;color:#6d786e;font-size:.74rem;margin-top:8px}#abq-quran-player audio{display:none}
 @media(max-width:640px){#abq-quran-player .abq-qp-grid{grid-template-columns:1fr}#abq-quran-player .abq-qp-card{padding:11px;border-radius:18px}#abq-quran-player .abq-qp-head{padding:16px 9px}#abq-quran-player .abq-qp-actions{grid-template-columns:1fr}#abq-quran-player .abq-qp-controls{gap:6px}#abq-quran-player .abq-qp-btn{padding:.58rem .72rem;font-size:.77rem}}
 @media(prefers-reduced-motion:reduce){#abq-quran-player .abq-qp-btn{transition:none}}
+
+/* ALABQRI — Live Quran player: navy/gold visual integration inspired by Council artwork */
+#abq-quran-player{max-width:none!important;margin:1rem auto 1.25rem!important;color:#f8f3df!important}
+#abq-quran-player .abq-qp-card{background:radial-gradient(ellipse at 12% 50%,rgba(16,110,83,.34),transparent 34%),radial-gradient(ellipse at 88% 0,rgba(212,175,55,.15),transparent 35%),linear-gradient(128deg,#071a42 0%,#10265b 48%,#062e35 100%)!important;border:3px solid #c79a35!important;border-radius:30px!important;padding:clamp(13px,2vw,22px)!important;box-shadow:0 16px 34px -18px rgba(4,14,43,.65),inset 0 0 0 2px rgba(255,224,143,.18)!important}
+#abq-quran-player .abq-qp-card:before{opacity:.22!important;background-image:radial-gradient(rgba(226,190,98,.8) .7px,transparent .8px)!important;background-size:17px 17px!important;mask-image:linear-gradient(90deg,black,transparent 42%,black)!important}
+#abq-quran-player .abq-qp-head{display:grid!important;grid-template-columns:auto minmax(0,1fr)!important;align-items:center!important;column-gap:12px!important;text-align:right!important;margin:0 0 14px!important;padding:13px 16px!important;border-radius:18px!important;color:#fff8e6!important;background:linear-gradient(110deg,rgba(4,21,54,.96),rgba(6,52,54,.94))!important;border:1px solid rgba(236,199,104,.78)!important;box-shadow:inset 0 0 24px rgba(7,17,45,.38)!important}
+#abq-quran-player .abq-qp-head:before{content:"📖";grid-column:1;grid-row:1/4;display:grid;place-items:center;width:clamp(54px,9vw,92px);height:clamp(54px,9vw,92px);border-radius:16px;background:linear-gradient(145deg,rgba(207,164,65,.2),rgba(3,48,48,.65));border:1px solid rgba(231,192,92,.45);font-size:clamp(2.2rem,5vw,3.8rem)}
+#abq-quran-player .abq-qp-kicker{grid-column:2;color:#e6c36d!important;text-align:right!important;font-size:.72rem!important}
+#abq-quran-player .abq-qp-title{grid-column:2;color:#fff4d7!important;text-align:right!important;font-size:clamp(1.2rem,2.8vw,2rem)!important;margin:2px 0!important;text-shadow:0 2px 10px rgba(0,0,0,.45)}
+#abq-quran-player .abq-qp-subtitle{grid-column:2;color:#e8e6d9!important;text-align:right!important;font-size:clamp(.72rem,1.4vw,.95rem)!important}
+#abq-quran-player .abq-qp-head:after{grid-column:2;display:block!important;margin:4px 0 0!important;color:#e0b955!important;text-align:right!important;content:"۞  ــــــــــــــــــــــــــــــــــــــــــــــــــــــ  ۞"!important;letter-spacing:.08em}
+#abq-quran-player .abq-qp-grid{gap:10px!important}
+#abq-quran-player .abq-qp-field label,#abq-quran-player label{color:#f0d58e!important}
+#abq-quran-player select,#abq-quran-player input[type=search]{background:rgba(255,252,239,.97)!important;color:#13264c!important;border:1px solid #c8a44e!important;border-radius:12px!important;min-height:43px!important}
+#abq-quran-player .abq-qp-range{background:rgba(4,22,51,.66)!important;border:1px solid rgba(211,174,83,.55)!important}
+#abq-quran-player .abq-qp-range-title{color:#f0d58e!important}
+#abq-quran-player .abq-qp-btn{border-color:#c7a04c!important;background:linear-gradient(180deg,#fff9e8,#e9d8aa)!important;color:#14264e!important}
+#abq-quran-player .abq-qp-btn.primary{background:linear-gradient(135deg,#d5a83f,#f5d879)!important;color:#10224c!important;border-color:#f3d16d!important}
+#abq-quran-player .abq-qp-btn.gold{background:linear-gradient(135deg,#0d604c,#168264)!important;color:#fff!important;border-color:#6cc49b!important}
+#abq-quran-player .abq-qp-status{color:#f6e9c7!important}
+#abq-quran-player .abq-qp-progress{accent-color:#e2b94f!important}
+#abq-quran-player .abq-qp-verse-panel{background:linear-gradient(145deg,#fffdf5,#f4ead0)!important;border:1px solid #d5b65d!important}
+#abq-quran-player .abq-qp-verse-head{color:#896722!important}
+#abq-quran-player .abq-qp-verse{color:#123d35!important}
+#abq-quran-player .abq-qp-meta{color:#53675e!important}
+@media(max-width:640px){#abq-quran-player .abq-qp-card{border-radius:20px!important}#abq-quran-player .abq-qp-head{grid-template-columns:54px minmax(0,1fr)!important;padding:11px 9px!important;column-gap:8px!important}#abq-quran-player .abq-qp-head:before{width:50px;height:58px;font-size:2.15rem}#abq-quran-player .abq-qp-title{font-size:1.05rem!important}#abq-quran-player .abq-qp-head:after{font-size:.7rem!important;letter-spacing:0!important}}
 </style>
 <div class="abq-qp-card">
 <header class="abq-qp-head"><div class="abq-qp-kicker">مَجْلِسُ العَبْقَرِيِّ لِلذِّكْرِ وَالتَّسْبِيح</div><h3 class="abq-qp-title">المصحف الصوتي — تلاوة وخشوع</h3><p class="abq-qp-subtitle">استمع إلى القرآن الكريم بصوت القراء وبالروايات المتاحة</p></header>
@@ -72,7 +98,8 @@ function inject(){
 <div class="abq-qp-controls"><button class="abq-qp-btn" id="abq-qp-play" type="button">⏸ إيقاف مؤقت</button><button class="abq-qp-btn" id="abq-qp-prev" type="button">⏮ السابقة</button><button class="abq-qp-btn" id="abq-qp-next" type="button">التالية ⏭</button><button class="abq-qp-btn" id="abq-qp-repeat" type="button">🔁 تكرار</button><button class="abq-qp-btn" id="abq-qp-favorite" type="button">☆ المفضلة</button></div>
 <input id="abq-qp-progress" class="abq-qp-progress" type="range" min="0" max="100" value="0" step=".1" aria-label="تقدم التلاوة"><div id="abq-qp-status" class="abq-qp-status">جاري تجهيز القراء والسور...</div>
 <section class="abq-qp-verse-panel"><div id="abq-qp-verse-head" class="abq-qp-verse-head">—</div><div id="abq-qp-verse" class="abq-qp-verse">—</div><div id="abq-qp-meta" class="abq-qp-meta">—</div></section><audio id="abq-qp-audio" preload="metadata"></audio></div>`;
- target.insertBefore(wrap,target.firstChild);
+ const intro=target.querySelector(":scope > div.relative.overflow-hidden.rounded-3xl");
+ if(intro)intro.insertAdjacentElement("afterend",wrap);else target.insertBefore(wrap,target.firstChild);
  return true;
 }
 async function getJSON(url){
