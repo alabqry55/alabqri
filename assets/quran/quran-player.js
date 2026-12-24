@@ -128,6 +128,56 @@ function inject(){
 #abq-quran-player .abq-qp-verse-panel{background:linear-gradient(145deg,#fffdf5,#f4ead0)!important;border-color:#d4af37!important}
 #abq-quran-player .abq-qp-verse-head{color:#0f2f69!important}
 #abq-quran-player .abq-qp-verse{color:#0d5c43!important}
+
+/* ALABQRI — royal-gold forward player palette, official logo colors */
+#abq-quran-player .abq-qp-card{
+ background:radial-gradient(ellipse at 50% -25%,rgba(212,175,55,.24),transparent 58%),linear-gradient(145deg,#fffdf5 0%,#f5e7bd 48%,#fffaf0 100%)!important;
+ border:3px solid #d4af37!important;border-radius:25px!important;
+ box-shadow:0 18px 42px -26px rgba(15,47,105,.42),inset 0 0 0 2px rgba(255,255,255,.8)!important
+}
+#abq-quran-player .abq-qp-card:before{
+ opacity:.2!important;background-image:radial-gradient(rgba(15,47,105,.35) .7px,transparent .8px)!important;background-size:18px 18px!important
+}
+#abq-quran-player .abq-qp-head{
+ color:#fff9e8!important;background:linear-gradient(125deg,#0f2f69 0%,#173f86 62%,#0d6b4d 100%)!important;
+ border:2px solid #d4af37!important;box-shadow:inset 0 0 0 1px rgba(255,230,160,.25)!important
+}
+#abq-quran-player .abq-qp-head:before{border-color:#d4af37!important;background:linear-gradient(145deg,rgba(212,175,55,.28),rgba(13,107,77,.4))!important}
+#abq-quran-player .abq-qp-kicker{color:#f2d77b!important}
+#abq-quran-player .abq-qp-title{color:#fff9e8!important}
+#abq-quran-player .abq-qp-subtitle{color:#f7edcf!important}
+#abq-quran-player .abq-qp-head:after{color:#f2d77b!important}
+#abq-quran-player label{color:#0f2f69!important}
+#abq-quran-player select,#abq-quran-player input[type=search]{
+ background:linear-gradient(180deg,#fffef9,#fff5dc)!important;color:#0f2f69!important;
+ border:1.5px solid #d4af37!important;box-shadow:inset 0 1px 0 #fff!important
+}
+#abq-quran-player select:focus,#abq-quran-player input:focus{border-color:#0f2f69!important;box-shadow:0 0 0 3px rgba(15,47,105,.14)!important}
+#abq-quran-player .abq-qp-range{
+ background:linear-gradient(145deg,#fff9e8,#f3e4b9)!important;border:1.5px solid #d4af37!important
+}
+#abq-quran-player .abq-qp-range-title{color:#0f2f69!important}
+#abq-quran-player .abq-qp-btn{
+ background:linear-gradient(145deg,#fffef9,#f5e7bd)!important;color:#0f2f69!important;border:1.5px solid #d4af37!important
+}
+#abq-quran-player .abq-qp-btn.primary{
+ background:linear-gradient(135deg,#e6c45c,#d4af37)!important;color:#0f2f69!important;border-color:#b58b22!important
+}
+#abq-quran-player .abq-qp-btn.gold{
+ background:linear-gradient(135deg,#0d6b4d,#08734f)!important;color:#fff!important;border-color:#79c6a2!important
+}
+#abq-quran-player .abq-qp-status{color:#0f2f69!important}
+#abq-quran-player .abq-qp-progress{accent-color:#d4af37!important}
+#abq-quran-player .abq-qp-verse-panel{
+ background:linear-gradient(145deg,#fffef8,#f5e9c9)!important;border:1.5px solid #d4af37!important
+}
+#abq-quran-player .abq-qp-verse-head{color:#0f2f69!important}
+#abq-quran-player .abq-qp-verse{color:#0d5c43!important}
+#abq-quran-player .abq-qp-meta{color:#52634f!important}
+@media(max-width:640px){
+ #abq-quran-player .abq-qp-card{border-radius:19px!important}
+ #abq-quran-player .abq-qp-head{border-radius:15px!important}
+}
 </style>
 <div class="abq-qp-card">
 <header class="abq-qp-head"><div class="abq-qp-kicker">مَجْلِسُ العَبْقَرِيِّ لِلذِّكْرِ وَالتَّسْبِيح</div><h3 class="abq-qp-title">المصحف الصوتي — تلاوة وخشوع</h3><p class="abq-qp-subtitle">استمع إلى القرآن الكريم بصوت القراء وبالروايات المتاحة</p></header>
