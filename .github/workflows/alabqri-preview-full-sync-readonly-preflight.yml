@@ -1,0 +1,142 @@
+name: ALABQRI Preview full-sync read-only preflight
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_source:
+        description: "Type alabqri-db to confirm the read-only Production source"
+        required: true
+        type: string
+      confirm_target:
+        description: "Type alabqri-db-preview-test to confirm the Preview inventory target"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: alabqri-preview-full-sync-preflight
+  cancel-in-progress: false
+
+jobs:
+  inventory:
+    name: Export and compare Production/Preview without writes
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_D1_READONLY_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      PRODUCTION_D1_ID: ec89342f-1553-48e8-969e-07dc0b86b2a7
+      PREVIEW_D1_ID: 2ca83444-b79b-4b71-89a6-4dc9d16cf23e
+      PRODUCTION_D1_NAME: alabqri-db
+      PREVIEW_D1_NAME: alabqri-db-preview-test
+    steps:
+      - name: Check out the reviewed workflow
+        uses: actions/checkout@v4
+
+      - name: Enforce exact database names and distinct IDs
+        shell: bash
+        env:
+          CONFIRM_SOURCE: ${{ inputs.confirm_source }}
+          CONFIRM_TARGET: ${{ inputs.confirm_target }}
+        run: |
+          set -euo pipefail
+          test "$CONFIRM_SOURCE" = "$PRODUCTION_D1_NAME"
+          test "$CONFIRM_TARGET" = "$PREVIEW_D1_NAME"
+          test -n "$CLOUDFLARE_API_TOKEN"
+          test -n "$CLOUDFLARE_ACCOUNT_ID"
+          test "$PRODUCTION_D1_ID" != "$PREVIEW_D1_ID"
+          echo "Production source: $PRODUCTION_D1_NAME ($PRODUCTION_D1_ID), READ ONLY" >> "$GITHUB_STEP_SUMMARY"
+          echo "Preview target: $PREVIEW_D1_NAME ($PREVIEW_D1_ID), READ ONLY IN THIS PREFLIGHT" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Verify both Cloudflare database identities
+        shell: bash
+        run: |
+          set -euo pipefail
+          for pair in "$PRODUCTION_D1_NAME:$PRODUCTION_D1_ID" "$PREVIEW_D1_NAME:$PREVIEW_D1_ID"; do
+            name="${pair%%:*}"
+            id="${pair#*:}"
+            curl --fail --silent --show-error \
+              -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+              "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/d1/database/$id" |
+              EXPECTED_NAME="$name" EXPECTED_ID="$id" node -e '
+                let raw=""; process.stdin.setEncoding("utf8");
+                process.stdin.on("data", c => raw += c);
+                process.stdin.on("end", () => {
+                  const body=JSON.parse(raw);
+                  if (!body.success || body.result?.name !== process.env.EXPECTED_NAME || body.result?.uuid !== process.env.EXPECTED_ID) {
+                    console.error("D1 identity mismatch"); process.exit(1);
+                  }
+                  console.log("Verified "+body.result.name+" "+body.result.uuid);
+                });
+              '
+          done
+
+      - name: Install pinned Wrangler
+        run: npm install --global wrangler@4.170.0
+
+      - name: Export Production and Preview snapshots (read-only)
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/alabqri-sync-preflight
+          node - <<'NODE'
+          const fs = require('node:fs');
+          const common = { compatibility_date: '2026-12-23', account_id: process.env.CLOUDFLARE_ACCOUNT_ID };
+          for (const [label, name, id] of [
+            ['production', process.env.PRODUCTION_D1_NAME, process.env.PRODUCTION_D1_ID],
+            ['preview', process.env.PREVIEW_D1_NAME, process.env.PREVIEW_D1_ID],
+          ]) {
+            const cfg = { ...common, name: 'alabqri-' + label + '-readonly-export', d1_databases: [{ binding: 'DB', database_name: name, database_id: id }] };
+            fs.writeFileSync('/tmp/alabqri-sync-preflight/' + label + '.jsonc', JSON.stringify(cfg, null, 2));
+          }
+          NODE
+          wrangler d1 export "$PRODUCTION_D1_NAME" --remote --config /tmp/alabqri-sync-preflight/production.jsonc --output=/tmp/alabqri-sync-preflight/production.sql
+          wrangler d1 export "$PREVIEW_D1_NAME" --remote --config /tmp/alabqri-sync-preflight/preview.jsonc --output=/tmp/alabqri-sync-preflight/preview.sql
+          test -s /tmp/alabqri-sync-preflight/production.sql
+          test -s /tmp/alabqri-sync-preflight/preview.sql
+          sha256sum /tmp/alabqri-sync-preflight/*.sql | tee /tmp/alabqri-sync-preflight/SHA256SUMS
+
+      - name: Validate exported snapshots and produce schema inventory
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import json, sqlite3
+          from pathlib import Path
+          root = Path('/tmp/alabqri-sync-preflight')
+          report = []
+          for label in ('production', 'preview'):
+              db = sqlite3.connect(':memory:')
+              db.executescript((root / f'{label}.sql').read_text(encoding='utf-8'))
+              integrity = db.execute('PRAGMA integrity_check').fetchone()[0]
+              fk = db.execute('PRAGMA foreign_key_check').fetchall()
+              tables = [r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name")]
+              counts = {}
+              for table in tables:
+                  quoted = '"' + table.replace('"', '""') + '"'
+                  counts[table] = db.execute(f'SELECT COUNT(*) FROM {quoted}').fetchone()[0]
+              if integrity != 'ok' or fk:
+                  raise SystemExit(f'{label} export failed integrity/FK validation: integrity={integrity}, fk_violations={len(fk)}')
+              report.append({'database': label, 'integrity_check': integrity, 'foreign_key_violations': len(fk), 'tables': counts})
+              db.close()
+          (root / 'inventory.json').write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding='utf-8')
+          lines = ['## Read-only D1 inventory', '', 'Both exports passed SQLite integrity and foreign-key checks.', '']
+          for item in report:
+              lines += [f"### {item['database']}", '', '| Table | Rows |', '|---|---:|']
+              lines += [f'| {name} | {count} |' for name, count in item['tables'].items()]
+              lines += ['', f"Integrity: {item['integrity_check']}; FK violations: {item['foreign_key_violations']}.", '']
+          lines += ['No remote D1 writes, DDL, migrations, or imports were executed.', 'This inventory is a prerequisite only; it does not synchronize either database.']
+          (root / 'inventory.md').write_text('\n'.join(lines), encoding='utf-8')
+          print('\n'.join(lines))
+          PY
+          cat /tmp/alabqri-sync-preflight/inventory.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Retain short-lived database snapshot artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: alabqri-d1-full-sync-preflight-${{ github.run_id }}
+          path: /tmp/alabqri-sync-preflight/
+          retention-days: 3
+          if-no-files-found: error
