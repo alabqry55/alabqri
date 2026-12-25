@@ -1,8 +1,7 @@
 /**
  * ALABQRI HTML request accounting.
- * Counts successful HTML page responses (including crawler requests) as
- * pageviews, while cumulative visitors count distinct first-party browser IDs.
- * All D1 writes for one HTML request are committed in one atomic batch.
+ * Every successful HTML GET is one visit, including repeat opens and bots.
+ * Browser identity is tracked separately for the live-presence indicator.
  */
 export async function onRequest(context) {
   const response = await context.next();
@@ -18,27 +17,34 @@ export async function onRequest(context) {
   const db = context.env.DB;
   if (!db) return response;
 
-  const now = new Date();
   const visitDate = new Intl.DateTimeFormat("en-CA", {
     timeZone: "Africa/Cairo", year: "numeric", month: "2-digit", day: "2-digit"
-  }).format(now);
+  }).format(new Date());
   const cookieHeader = request.headers.get("Cookie") || "";
-  const browserId = readCookie(cookieHeader, "abq_vid") || crypto.randomUUID();
   const isBot = /bot|crawler|spider|slurp|preview|fetcher|monitor|headless/i.test(
     request.headers.get("User-Agent") || ""
   );
+  // Cloudflare Ray ID makes retries of the same edge request idempotent.
+  // A new browser open receives a new Ray ID and therefore a new pageview.
   const requestId = request.headers.get("cf-ray") || crypto.randomUUID();
+  const cookieId = readCookie(cookieHeader, "abq_vid");
+  const browserId = isBot
+    ? `bot:${requestId}`
+    : (cookieId || crypto.randomUUID());
+
   const statements = [
     db.prepare(`INSERT INTO visitor_pageviews (request_id, visit_date, path, is_bot)
       VALUES (?1, ?2, ?3, ?4) ON CONFLICT(request_id) DO NOTHING`)
-      .bind(requestId, visitDate, url.pathname, isBot ? 1 : 0)
+      .bind(requestId, visitDate, url.pathname, isBot ? 1 : 0),
+    db.prepare(`INSERT INTO visitor_browser_registry (browser_id)
+      VALUES (?1) ON CONFLICT(browser_id) DO UPDATE SET last_seen = CURRENT_TIMESTAMP`)
+      .bind(browserId)
   ];
 
+  // Keep a separate non-bot unique-browser statistic; it does not drive
+  // the cumulative or daily visit counters.
   if (!isBot) {
     statements.push(
-      db.prepare(`INSERT INTO visitor_browser_registry (browser_id)
-        VALUES (?1) ON CONFLICT(browser_id) DO UPDATE SET last_seen = CURRENT_TIMESTAMP`)
-        .bind(browserId),
       db.prepare(`INSERT INTO visitor_daily_unique (browser_id, visit_date)
         VALUES (?1, ?2) ON CONFLICT(browser_id, visit_date) DO NOTHING`)
         .bind(browserId, visitDate)
@@ -48,18 +54,31 @@ export async function onRequest(context) {
   try {
     await db.batch(statements);
   } catch {
-    // Fail open: the website remains available if accounting storage is down.
+    // Fail open: accounting storage failure must not take the website offline.
   }
 
-  if (isBot || readCookie(cookieHeader, "abq_vid")) return response;
-  const headers = new Headers(response.headers);
-  headers.append("Set-Cookie",
-    `abq_vid=${encodeURIComponent(browserId)}; Path=/; Max-Age=31536000; SameSite=Lax; Secure; HttpOnly`);
-  return new Response(response.body, {
-    status: response.status,
-    statusText: response.statusText,
-    headers
-  });
+  let output = response;
+  if (!isBot && !cookieId) {
+    const headers = new Headers(response.headers);
+    headers.append("Set-Cookie",
+      `abq_vid=${encodeURIComponent(browserId)}; Path=/; Max-Age=31536000; SameSite=Lax; Secure; HttpOnly`);
+    output = new Response(response.body, {
+      status: response.status,
+      statusText: response.statusText,
+      headers
+    });
+  }
+
+  if (isBot) return output;
+  return new HTMLRewriter()
+    .on("body", {
+      element(element) {
+        element.append('<script src="/assets/visitor-heartbeat.js?v=20261225-1" defer></script>', {
+          html: true
+        });
+      }
+    })
+    .transform(output);
 }
 
 function readCookie(header, name) {
