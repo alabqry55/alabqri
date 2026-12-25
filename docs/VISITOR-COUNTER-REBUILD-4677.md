@@ -3,7 +3,7 @@
 ## Implementation in this pull request
 
 - Adds migration `0011_visitor_counter_opening_4677.sql`.
-- Carries the approved opening balance in a dedicated immutable-by-default state row; new unique browsers are counted separately.
+- Carries the approved opening balance in a dedicated state row; new unique browsers are counted separately.\n- Seeds the new browser registry from existing Production `visitor_sessions` before installing the insert trigger, preventing returning cookie IDs from being counted as new at cutover.\n- Carries forward available `last_visit_date` identities into the new daily-unique ledger.
 - Adds permanent browser registry, per-Cairo-day unique-browser ledger, and request-idempotent HTML pageview ledger.
 - Pages middleware records successful HTML GET responses, including requests whose user agent matches the crawler/bot heuristic. Bot pageviews are separate and do not inflate the unique-browser total.
 - Middleware commits pageview, browser activity, and daily uniqueness statements through one D1 batch.
