@@ -11329,13 +11329,13 @@ html body footer.abq-footer-unified-frame > .container{
 
             <div class="flex flex-col sm:flex-row justify-center gap-4">
 
-                <button type="button" onclick="switchBalanceWindow('compass')"
-                        class="px-6 py-3 rounded-xl font-bold text-white bg-gradient-to-r from-blue-600 to-sky-500 shadow-md hover:opacity-90 transition">
+                <button type="button" id="compass-entry-btn" onclick="switchBalanceWindow('compass')"
+                        class="balance-entry-btn active-entry px-6 py-3 rounded-xl font-bold shadow-md transition">
                     🧭 دخول بوصلة العبقري
                 </button>
 
-                <button type="button" onclick="switchBalanceWindow('matrix')"
-                        class="px-6 py-3 rounded-xl font-bold text-blue-700 bg-white border border-blue-300 hover:bg-blue-50 transition">
+                <button type="button" id="matrix-entry-btn" onclick="switchBalanceWindow('matrix')"
+                        class="balance-entry-btn px-6 py-3 rounded-xl font-bold shadow-md transition">
                     📊 دخول مصفوفة العبقري
                 </button>
 
@@ -13608,6 +13608,8 @@ window.switchBalanceWindow = function(name) {
     const matrix = document.getElementById('matrix-window');
     const compassBtn = document.getElementById('compass-window-btn');
     const matrixBtn = document.getElementById('matrix-window-btn');
+    const compassEntryBtn = document.getElementById('compass-entry-btn');
+    const matrixEntryBtn = document.getElementById('matrix-entry-btn');
 
     if (!compass || !matrix || !compassBtn || !matrixBtn) {
         console.error('مرصد العبقري: عناصر التنقل غير موجودة.');
@@ -13626,6 +13628,16 @@ window.switchBalanceWindow = function(name) {
     });
 
     const activeBtn = showCompass ? compassBtn : matrixBtn;
+
+    if (compassEntryBtn && matrixEntryBtn) {
+        [compassEntryBtn, matrixEntryBtn].forEach(function(btn) {
+            btn.classList.remove('active-entry');
+            btn.setAttribute('aria-pressed', 'false');
+        });
+        const activeEntryBtn = showCompass ? compassEntryBtn : matrixEntryBtn;
+        activeEntryBtn.classList.add('active-entry');
+        activeEntryBtn.setAttribute('aria-pressed', 'true');
+    }
     activeBtn.classList.remove('bg-white', 'text-slate-800');
     activeBtn.classList.add('active-window', 'bg-gradient-to-r', 'from-blue-600', 'to-sky-500', 'text-white');
     activeBtn.setAttribute('aria-selected', 'true');
@@ -25325,6 +25337,28 @@ html body header.bg-white > div.container.mx-auto > div.abq-header-brand-license
   border-color:#d4af37!important;
 }
 #matrix .balance-window-btn:focus-visible{
+  outline:3px solid rgba(212,175,55,.48)!important;
+  outline-offset:2px!important;
+}
+</style>
+
+
+
+<style id="abq-matrix-entry-buttons-royal-gold-20261225">
+/* Entrance CTA buttons: active selection uses official ALABQRI royal gold. */
+#matrix .balance-entry-btn{
+  background:#fff!important;
+  color:#0f2f69!important;
+  border:1px solid #d4af37!important;
+  box-shadow:0 3px 10px rgba(15,47,105,.08)!important;
+}
+#matrix .balance-entry-btn.active-entry{
+  background:linear-gradient(135deg,#f7e7a8 0%,#d4af37 52%,#b88919 100%)!important;
+  color:#0f2f69!important;
+  border:1px solid #f8e6a1!important;
+  box-shadow:0 8px 20px rgba(180,137,25,.26),inset 0 1px 0 rgba(255,255,255,.62)!important;
+}
+#matrix .balance-entry-btn:focus-visible{
   outline:3px solid rgba(212,175,55,.48)!important;
   outline-offset:2px!important;
 }
