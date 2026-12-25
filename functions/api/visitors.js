@@ -1,7 +1,7 @@
 /**
  * Read-only visitor counter API.
  * Registration is performed atomically by the Pages HTML middleware.
- * The approved 4,677 opening balance is stored separately from new browsers.
+ * The verified 4,655 opening balance is stored separately from new browsers.
  */
 export async function onRequestGet({ env }) {
   if (!env.DB) return json({ error: "D1 binding DB is not configured." }, 500);
