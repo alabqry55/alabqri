@@ -178,6 +178,16 @@ function inject(){
  #abq-quran-player .abq-qp-card{border-radius:19px!important}
  #abq-quran-player .abq-qp-head{border-radius:15px!important}
 }
+
+/* ALABQRI — navy labels for reciter and surah selectors */
+#abq-quran-player label[for="abq-qp-reciter-search"],
+#abq-quran-player label[for="abq-qp-reciter"],
+#abq-quran-player label[for="abq-qp-surah"],
+#abq-quran-player label[for="abq-qp-read"]{
+ color:#0f2f69!important;
+ -webkit-text-fill-color:#0f2f69!important;
+ font-weight:800!important;
+}
 </style>
 <div class="abq-qp-card">
 <header class="abq-qp-head"><div class="abq-qp-kicker">مَجْلِسُ العَبْقَرِيِّ لِلذِّكْرِ وَالتَّسْبِيح</div><h3 class="abq-qp-title">المصحف الصوتي — تلاوة وخشوع</h3><p class="abq-qp-subtitle">استمع إلى القرآن الكريم بصوت القراء وبالروايات المتاحة</p></header>
