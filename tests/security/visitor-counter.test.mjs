@@ -120,6 +120,25 @@ test("middleware counts bots and automated requests instead of excluding them", 
   }
 });
 
+test("middleware treats a repeated request ID as one pageview", async () => {
+  const db = new MockD1();
+  const oldRewriter = globalThis.HTMLRewriter;
+  globalThis.HTMLRewriter = MockHTMLRewriter;
+  try {
+    const first = await middleware(makeContext(db, { ray: "ray-idempotent-1" }));
+    const cookie = first.headers.get("set-cookie");
+    await middleware(makeContext(db, {
+      ray: "ray-idempotent-1",
+      cookie: cookie.split(";")[0]
+    }));
+    assert.equal(db.state.new_pageviews, 1);
+    assert.equal(db.pageviews.size, 1);
+  } finally {
+    if (oldRewriter === undefined) delete globalThis.HTMLRewriter;
+    else globalThis.HTMLRewriter = oldRewriter;
+  }
+});
+
 test("middleware ignores non-HTML, non-GET, and unsuccessful responses", async () => {
   const db = new MockD1();
   for (const options of [
@@ -159,11 +178,12 @@ test("read-only API returns opening balance plus pageviews and today's all-reque
   db.pageviews.set("two", { request_id: "two", visit_date: todayCairo(), path: "/about", is_bot: 1 });
   db.state.new_pageviews = 2;
   db.registry.set("browser-1", { last_seen: Date.now(), first_seen: Date.now() });
+  db.registry.set("bot:ray-bot-recent", { last_seen: Date.now(), first_seen: Date.now() });
   const response = await visitorsGet({ env: { DB: db } });
   const data = await response.json();
   assert.equal(data.total, 4657);
   assert.equal(data.today, 2);
-  assert.equal(data.now, 1);
+  assert.equal(data.now, 2);
   assert.equal(data.pageviews, 2);
   assert.equal(data.bot_pageviews, 1);
 });
