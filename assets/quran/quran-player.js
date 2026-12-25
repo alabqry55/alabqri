@@ -188,6 +188,22 @@ function inject(){
  -webkit-text-fill-color:#0f2f69!important;
  font-weight:800!important;
 }
+
+/* Match the Council introduction text column: max-w-4xl on desktop, fluid on phones. */
+#abq-quran-player{
+ width:calc(100% - 2.5rem)!important;
+ max-width:56rem!important;
+ margin:1.1rem auto!important;
+ box-sizing:border-box!important;
+ align-self:center!important;
+}
+@media(min-width:768px){
+ #abq-quran-player{width:calc(100% - 3.5rem)!important;max-width:56rem!important}
+}
+@media(max-width:480px){
+ #abq-quran-player{width:calc(100% - 2rem)!important;max-width:none!important;margin:.85rem auto!important}
+}
+#abq-quran-player .abq-qp-card{width:100%!important;box-sizing:border-box!important}
 </style>
 <div class="abq-qp-card">
 <header class="abq-qp-head"><div class="abq-qp-kicker">مَجْلِسُ العَبْقَرِيِّ لِلذِّكْرِ وَالتَّسْبِيح</div><h3 class="abq-qp-title">المصحف الصوتي — تلاوة وخشوع</h3><p class="abq-qp-subtitle">استمع إلى القرآن الكريم بصوت القراء وبالروايات المتاحة</p></header>
