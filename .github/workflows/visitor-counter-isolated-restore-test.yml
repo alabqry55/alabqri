@@ -1,4 +1,4 @@
-name: ALABQRI visitor counter isolated restore rehearsal
+name: ALABQRI visitor counter read-only D1 preflight
 
 on:
   workflow_dispatch:
@@ -7,57 +7,121 @@ permissions:
   contents: read
 
 concurrency:
-  group: alabqri-visitor-counter-isolated-restore
+  group: alabqri-visitor-counter-readonly-preflight
   cancel-in-progress: false
 
-# SAFETY: This workflow intentionally contains no remote D1 write commands yet.
-# It validates the dedicated test-target configuration and backup inputs only.
-# Do not add restore/import/migration commands until the isolated D1 identity,
-# backup artifact source, and least-privilege token have been verified.
-
 jobs:
-  preflight-only:
-    name: Validate isolated D1 rehearsal prerequisites (no database writes)
+  verify-identities-and-exports:
+    name: Verify protected D1 identities and validate fresh exports
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     env:
-      CLOUDFLARE_API_TOKEN: ${{ secrets.ALABQRI_D1_RESTORE_EDIT_TOKEN }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_D1_READONLY_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       ALABQRI_VISITOR_TEST_D1_ID: ${{ vars.ALABQRI_VISITOR_TEST_D1_ID }}
       ALABQRI_PRODUCTION_D1_ID: ec89342f-1553-48e8-969e-07dc0b86b2a7
       ALABQRI_PREVIEW_D1_ID: 2ca83444-b79b-4b71-89a6-4dc9d16cf23e
+      ALABQRI_TEST_D1_NAME: alabqri-post-0011-restore-20261219
+      ALABQRI_PRODUCTION_D1_NAME: alabqri-db
     steps:
       - name: Check out exact dispatched commit
         uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
 
-      - name: Validate required inputs and reject protected database IDs
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Validate credentials and reject protected target IDs
         shell: bash
         run: |
           set -euo pipefail
-          test -n "$CLOUDFLARE_API_TOKEN" || { echo "::error::Missing ALABQRI_D1_RESTORE_EDIT_TOKEN secret"; exit 1; }
-          test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "::error::Missing CLOUDFLARE_ACCOUNT_ID secret"; exit 1; }
+          test -n "$CLOUDFLARE_API_TOKEN" || { echo "::error::Missing CLOUDFLARE_D1_READONLY_TOKEN"; exit 1; }
+          test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "::error::Missing CLOUDFLARE_ACCOUNT_ID"; exit 1; }
           test -n "$ALABQRI_VISITOR_TEST_D1_ID" || { echo "::error::Missing ALABQRI_VISITOR_TEST_D1_ID repository variable"; exit 1; }
-          test "$ALABQRI_VISITOR_TEST_D1_ID" != "$ALABQRI_PRODUCTION_D1_ID" || { echo "::error::Refusing Production D1"; exit 1; }
-          test "$ALABQRI_VISITOR_TEST_D1_ID" != "$ALABQRI_PREVIEW_D1_ID" || { echo "::error::Refusing Preview D1"; exit 1; }
-          echo "Target ID is configured and differs from protected Production/Preview IDs."
-          echo "No D1 API calls, writes, imports, restores, or migrations were performed."
+          test "$ALABQRI_VISITOR_TEST_D1_ID" != "$ALABQRI_PRODUCTION_D1_ID" || { echo "::error::Refusing Production D1 as test target"; exit 1; }
+          test "$ALABQRI_VISITOR_TEST_D1_ID" != "$ALABQRI_PREVIEW_D1_ID" || { echo "::error::Refusing Preview D1 as test target"; exit 1; }
 
-      - name: Confirm migration file is present (local repository check only)
+      - name: Verify database UUIDs and names through Cloudflare metadata API
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/d1/database" \
+            -o d1-database-metadata.json
+          jq -e --arg id "$ALABQRI_PRODUCTION_D1_ID" --arg name "$ALABQRI_PRODUCTION_D1_NAME" \
+            '[.result[] | select(.uuid == $id and .name == $name)] | length == 1' d1-database-metadata.json >/dev/null
+          jq -e --arg id "$ALABQRI_VISITOR_TEST_D1_ID" --arg name "$ALABQRI_TEST_D1_NAME" \
+            '[.result[] | select(.uuid == $id and .name == $name)] | length == 1' d1-database-metadata.json >/dev/null
+          jq -e --arg id "$ALABQRI_PREVIEW_D1_ID" \
+            '[.result[] | select(.uuid == $id)] | length == 1' d1-database-metadata.json >/dev/null
+          echo "Production, Preview, and isolated test UUID/name identities verified."
+
+      - name: Verify migration file and checksum
         shell: bash
         run: |
           set -euo pipefail
           test -s migrations/0011_visitor_counter_opening_4655.sql
-          sha256sum migrations/0011_visitor_counter_opening_4655.sql
+          sha256sum migrations/0011_visitor_counter_opening_4655.sql | tee migration.sha256
 
-      - name: Explain remaining restore gate
+      - name: Export Production and isolated test D1 read-only
         shell: bash
         run: |
+          set -euo pipefail
+          npx --yes wrangler@4.170.0 d1 export "$ALABQRI_PRODUCTION_D1_NAME" --remote --output ./production-readonly.sql
+          npx --yes wrangler@4.170.0 d1 export "$ALABQRI_TEST_D1_NAME" --remote --output ./isolated-test-readonly.sql
+          sha256sum production-readonly.sql isolated-test-readonly.sql | tee exports.sha256
+
+      - name: Validate both SQL exports locally without remote writes
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, sqlite3
+          from pathlib import Path
+          for filename in ("production-readonly.sql", "isolated-test-readonly.sql"):
+              db = sqlite3.connect(":memory:")
+              db.executescript(Path(filename).read_text(encoding="utf-8"))
+              integrity = db.execute("PRAGMA integrity_check").fetchone()[0]
+              foreign_keys = db.execute("PRAGMA foreign_key_check").fetchall()
+              tables = db.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name").fetchall()
+              inventory = []
+              for (name,) in tables:
+                  count = db.execute('SELECT COUNT(*) FROM "' + name.replace('"', '""') + '"').fetchone()[0]
+                  inventory.append({"table": name, "rows": count})
+              if integrity != "ok" or foreign_keys:
+                  raise SystemExit(f"{filename}: integrity={integrity}; foreign_key_violations={len(foreign_keys)}")
+              Path(filename + ".inventory.json").write_text(json.dumps({"integrity_check": integrity, "foreign_key_violations": len(foreign_keys), "tables": inventory}, indent=2), encoding="utf-8")
+              print(f"{filename}: integrity_check=ok; foreign_key_check=0; tables={len(inventory)}")
+              db.close()
+          PY
+
+      - name: Publish read-only preflight evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: alabqri-visitor-counter-readonly-preflight-${{ github.run_id }}
+          if-no-files-found: error
+          retention-days: 14
+          path: |
+            d1-database-metadata.json
+            migration.sha256
+            exports.sha256
+            production-readonly.sql
+            isolated-test-readonly.sql
+            production-readonly.sql.inventory.json
+            isolated-test-readonly.sql.inventory.json
+
+      - name: Explain safety boundary
+        if: always()
+        run: |
           {
-            echo "## Visitor counter isolated restore preflight"
-            echo "- Target D1 ID variable is present and does not match Production or Preview."
-            echo "- Migration 0011 is present in this commit."
-            echo "- **No remote D1 operation was performed.**"
-            echo "- Backup source/identifier and Cloudflare database metadata identity verification must be implemented and reviewed before enabling restore or migration steps."
+            echo "## Read-only D1 preflight"
+            echo "- Verified Production, Preview, and isolated test database identities through Cloudflare metadata."
+            echo "- Exported Production and isolated test D1 databases using read-only Wrangler export operations."
+            echo "- Validated exports locally with SQLite integrity_check and foreign_key_check."
+            echo "- No D1 writes, imports, restores, migrations, schema changes, merges, or deployments were performed."
+            echo "- This workflow is a preflight and export-integrity check; it does not claim to prove a restore."
           } >> "$GITHUB_STEP_SUMMARY"

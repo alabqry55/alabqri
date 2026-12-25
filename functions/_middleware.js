@@ -53,8 +53,14 @@ export async function onRequest(context) {
 
   try {
     await db.batch(statements);
-  } catch {
+  } catch (error) {
     // Fail open: accounting storage failure must not take the website offline.
+    // Emit a structured signal so dropped pageviews are observable in Workers logs.
+    console.error("[visitor-counter] D1 pageview batch failed", {
+      requestId,
+      path: url.pathname,
+      error: error instanceof Error ? error.message : String(error)
+    });
   }
 
   let output = response;
