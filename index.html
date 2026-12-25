@@ -25215,3 +25215,36 @@ html body header.bg-white > div.container.mx-auto > div.abq-header-brand-license
 }
 </style>
 
+
+
+<style id="abq-council-shared-content-width-20261225">
+/* Align Council navigation, content panels and Quran player to the intro text column. */
+#azkar-app > main{
+ max-width:none!important;
+ width:100%!important;
+ padding-left:0!important;
+ padding-right:0!important;
+ box-sizing:border-box!important;
+}
+#azkar-app > main > div.sticky,
+#azkar-app > main > section.azkar-inner-tab,
+#azkar-app #abq-quran-player{
+ width:min(56rem,calc(100% - 40px))!important;
+ max-width:56rem!important;
+ margin-left:auto!important;
+ margin-right:auto!important;
+ box-sizing:border-box!important;
+}
+#azkar-app > main > section.azkar-inner-tab{margin-top:0!important}
+#azkar-app #abq-quran-player{display:block!important}
+@media(max-width:640px){
+ #azkar-app > main > div.sticky,
+ #azkar-app > main > section.azkar-inner-tab,
+ #azkar-app #abq-quran-player{
+  width:calc(100% - 20px)!important;
+  max-width:56rem!important;
+ }
+ #azkar-app > main{padding-top:12px!important}
+}
+</style>
+
