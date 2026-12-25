@@ -4,12 +4,12 @@ import test from "node:test";
 
 const api = await readFile(new URL("../../functions/api/visitors.js", import.meta.url), "utf8");
 const middleware = await readFile(new URL("../../functions/_middleware.js", import.meta.url), "utf8");
-const migration = await readFile(new URL("../../migrations/0011_visitor_counter_opening_4677.sql", import.meta.url), "utf8");
+const migration = await readFile(new URL("../../migrations/0011_visitor_counter_opening_4655.sql", import.meta.url), "utf8");
 const heartbeat = await readFile(new URL("../../assets/visitor-heartbeat.js", import.meta.url), "utf8");
 
-test("opening balance is seeded once and separated from legacy totals", () => {
-  assert.match(migration, /INSERT OR IGNORE INTO visitor_counter_state[\s\S]*VALUES \(1, 4677, 0\)/);
-  assert.match(migration, /opening_total INTEGER NOT NULL CHECK \(opening_total = 4677\)/);
+test("verified opening balance is seeded once and separated from legacy totals", () => {
+  assert.match(migration, /INSERT OR IGNORE INTO visitor_counter_state[\s\S]*VALUES \(1, 4655, 0\)/);
+  assert.match(migration, /opening_total INTEGER NOT NULL CHECK \(opening_total = 4655\)/);
   assert.doesNotMatch(migration, /UPDATE visitors|INSERT INTO visitors/);
   assert.match(migration, /SELECT session_id, first_seen, last_seen\s+FROM visitor_sessions/);
   assert.match(migration, /SELECT session_id, last_visit_date\s+FROM visitor_sessions/);
