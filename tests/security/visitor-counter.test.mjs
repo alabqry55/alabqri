@@ -10,7 +10,7 @@ const heartbeat = await readFile(new URL("../../assets/visitor-heartbeat.js", im
 test("opening balance is seeded once and separated from legacy totals", () => {
   assert.match(migration, /INSERT OR IGNORE INTO visitor_counter_state[\s\S]*VALUES \(1, 4677, 0\)/);
   assert.match(migration, /opening_total INTEGER NOT NULL CHECK \(opening_total = 4677\)/);
-  assert.doesNotMatch(migration, /UPDATE visitors|INSERT INTO visitors/);
+  assert.doesNotMatch(migration, /UPDATE visitors|INSERT INTO visitors/);\n  assert.match(migration, /SELECT session_id, first_seen, last_seen\\s+FROM visitor_sessions/);\n  assert.match(migration, /SELECT session_id, last_visit_date\\s+FROM visitor_sessions/);\n  assert.doesNotMatch(migration, /visitor_daily_unique_count_insert/);
 });
 
 test("GET visitor API is read-only and computes the carried-forward total", () => {
