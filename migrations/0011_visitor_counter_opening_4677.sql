@@ -1,4 +1,5 @@
 -- ALABQRI visitor counter cutover.
+-- Preserve the existing Production browser identities before counting new ones.
 -- The approved opening balance is carried forward exactly once and is never
 -- added to the legacy visitors.total or reconstructed from Preview sessions.
 CREATE TABLE IF NOT EXISTS visitor_counter_state (
@@ -33,16 +34,24 @@ CREATE TABLE IF NOT EXISTS visitor_pageviews (
 CREATE INDEX IF NOT EXISTS idx_visitor_pageviews_date ON visitor_pageviews(visit_date);
 CREATE INDEX IF NOT EXISTS idx_visitor_pageviews_bot_date ON visitor_pageviews(is_bot, visit_date);
 
+-- Existing browser IDs must not be counted again after the cutover.
+-- This source is the existing Production visitor_sessions table, not Preview.
+INSERT OR IGNORE INTO visitor_browser_registry (browser_id, first_seen, last_seen)
+SELECT session_id, first_seen, last_seen
+FROM visitor_sessions
+WHERE session_id IS NOT NULL AND session_id <> '';
+
+-- Preserve today's already-recorded unique browser identities where available.
+INSERT OR IGNORE INTO visitor_daily_unique (browser_id, visit_date)
+SELECT session_id, last_visit_date
+FROM visitor_sessions
+WHERE session_id IS NOT NULL AND session_id <> ''
+  AND last_visit_date IS NOT NULL AND last_visit_date <> '';
+
 CREATE TRIGGER IF NOT EXISTS visitor_browser_registry_count_insert
 AFTER INSERT ON visitor_browser_registry
 BEGIN
   UPDATE visitor_counter_state
   SET new_unique_browsers = new_unique_browsers + 1
   WHERE id = 1;
-END;
-
-CREATE TRIGGER IF NOT EXISTS visitor_daily_unique_count_insert
-AFTER INSERT ON visitor_daily_unique
-BEGIN
-  SELECT 1;
 END;
