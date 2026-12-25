@@ -48,8 +48,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test -s migrations/0011_visitor_counter_opening_4677.sql
-          sha256sum migrations/0011_visitor_counter_opening_4677.sql
+          test -s migrations/0011_visitor_counter_opening_4655.sql
+          sha256sum migrations/0011_visitor_counter_opening_4655.sql
 
       - name: Explain remaining restore gate
         shell: bash
