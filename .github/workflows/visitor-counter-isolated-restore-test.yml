@@ -1,0 +1,63 @@
+name: ALABQRI visitor counter isolated restore rehearsal
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: alabqri-visitor-counter-isolated-restore
+  cancel-in-progress: false
+
+# SAFETY: This workflow intentionally contains no remote D1 write commands yet.
+# It validates the dedicated test-target configuration and backup inputs only.
+# Do not add restore/import/migration commands until the isolated D1 identity,
+# backup artifact source, and least-privilege token have been verified.
+
+jobs:
+  preflight-only:
+    name: Validate isolated D1 rehearsal prerequisites (no database writes)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.ALABQRI_D1_RESTORE_EDIT_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      ALABQRI_VISITOR_TEST_D1_ID: ${{ vars.ALABQRI_VISITOR_TEST_D1_ID }}
+      ALABQRI_PRODUCTION_D1_ID: ec89342f-1553-48e8-969e-07dc0b86b2a7
+      ALABQRI_PREVIEW_D1_ID: 2ca83444-b79b-4b71-89a6-4dc9d16cf23e
+    steps:
+      - name: Check out exact dispatched commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+
+      - name: Validate required inputs and reject protected database IDs
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$CLOUDFLARE_API_TOKEN" || { echo "::error::Missing ALABQRI_D1_RESTORE_EDIT_TOKEN secret"; exit 1; }
+          test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "::error::Missing CLOUDFLARE_ACCOUNT_ID secret"; exit 1; }
+          test -n "$ALABQRI_VISITOR_TEST_D1_ID" || { echo "::error::Missing ALABQRI_VISITOR_TEST_D1_ID repository variable"; exit 1; }
+          test "$ALABQRI_VISITOR_TEST_D1_ID" != "$ALABQRI_PRODUCTION_D1_ID" || { echo "::error::Refusing Production D1"; exit 1; }
+          test "$ALABQRI_VISITOR_TEST_D1_ID" != "$ALABQRI_PREVIEW_D1_ID" || { echo "::error::Refusing Preview D1"; exit 1; }
+          echo "Target ID is configured and differs from protected Production/Preview IDs."
+          echo "No D1 API calls, writes, imports, restores, or migrations were performed."
+
+      - name: Confirm migration file is present (local repository check only)
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s migrations/0011_visitor_counter_opening_4677.sql
+          sha256sum migrations/0011_visitor_counter_opening_4677.sql
+
+      - name: Explain remaining restore gate
+        shell: bash
+        run: |
+          {
+            echo "## Visitor counter isolated restore preflight"
+            echo "- Target D1 ID variable is present and does not match Production or Preview."
+            echo "- Migration 0011 is present in this commit."
+            echo "- **No remote D1 operation was performed.**"
+            echo "- Backup source/identifier and Cloudflare database metadata identity verification must be implemented and reviewed before enabling restore or migration steps."
+          } >> "$GITHUB_STEP_SUMMARY"
