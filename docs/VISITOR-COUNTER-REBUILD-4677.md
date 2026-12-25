@@ -1,9 +1,13 @@
-# Visitor Counter Rebuild — Opening Balance 4677
+# Visitor Counter Rebuild — Verified Opening Balance 4655
 
 ## Implementation in this pull request
 
-- Adds migration `0011_visitor_counter_opening_4677.sql`.
-- Carries the approved opening balance in a dedicated state row; new unique browsers are counted separately.\n- Seeds the new browser registry from existing Production `visitor_sessions` before installing the insert trigger, preventing returning cookie IDs from being counted as new at cutover.\n- Carries forward available `last_visit_date` identities into the new daily-unique ledger.
+- Adds migration `0011_visitor_counter_opening_4655.sql`.
+- Uses the verified Production backup from 2026-12-19 as the cutover source: its SQL export and the isolated D1 restore export are byte-identical (SHA-256 `3808318478672fd1c85a742d8d61516075a2bb45cb8f4a47c4d9e1e15d032e9e`).
+- The backup and isolated restore contain exactly 4,655 valid, distinct `visitor_sessions.session_id` values; exact set comparison found zero missing and zero extra IDs.
+- Carries the verified opening balance in a dedicated state row; new unique browsers are counted separately.
+- Seeds the browser registry from the restored Production backup before installing the insert trigger, preventing returning cookie IDs from being counted as new at cutover.
+- Carries forward available `last_visit_date` identities into the new daily-unique ledger.
 - Adds permanent browser registry, per-Cairo-day unique-browser ledger, and request-idempotent HTML pageview ledger.
 - Pages middleware records successful HTML GET responses, including requests whose user agent matches the crawler/bot heuristic. Bot pageviews are separate and do not inflate the unique-browser total.
 - Middleware commits pageview, browser activity, and daily uniqueness statements through one D1 batch.
@@ -12,7 +16,7 @@
 
 ## Accounting definitions
 
-- `total` = 4,677 approved opening balance + distinct first-party browser IDs registered after cutover.
+- `total` = 4,655 verified opening balance + distinct first-party browser IDs registered after cutover.
 - `today` = distinct non-bot browser IDs with an HTML request on the Cairo calendar date.
 - `now` = registered browser IDs whose last HTML request was within five minutes.
 - `pageviews` = successful HTML GET responses recorded by middleware, deduplicated by Cloudflare Ray ID where available.
@@ -22,6 +26,7 @@ The opening balance is not added to legacy `visitors.total`, and Preview rows ar
 
 ## Important limitations / release gates
 
+- The 4,655 opening balance represents verified distinct browser IDs in the dated Production backup, not a claim of 4,655 verified human beings.
 - The counter measures HTML document requests, not every SPA route transition, asset request, or a verified human identity.
 - User-agent bot classification can be spoofed and is not a substitute for a managed bot score.
 - The D1 migration has not been applied to Production. It must first be tested against an isolated restored copy of the verified backup.
