@@ -71,6 +71,7 @@
     .abq-article-permalink{display:inline-flex;align-items:center;margin:.75rem .5rem 0 0;padding:.55rem .85rem;border:2px solid #2563eb;border-radius:10px;background:#fff;color:#173b2d;text-decoration:none;font-weight:700}
     .abq-article-card h3{font-size:1.08rem;line-height:1.7;margin:0 0 .5rem}
     .abq-article-meta{font-size:.82rem;color:#64748b;margin:.3rem 0 .65rem}
+    .abq-library-total{margin:.5rem 0 1rem;padding:.7rem 1rem;border:2px solid #2563eb;border-radius:12px;background:#f8fafc;color:#173b2d;font-weight:800;line-height:1.8}
     .abq-article-excerpt{line-height:1.9;white-space:pre-wrap;overflow-wrap:anywhere}
     .abq-article-content{margin-top:.8rem;padding-top:.8rem;border-top:1px solid #e2e8f0;line-height:1.95;white-space:pre-wrap;overflow-wrap:anywhere}
     .abq-article-card details>summary{cursor:pointer;margin-top:.8rem;font-weight:700;color:#075985}
@@ -588,9 +589,10 @@
           contentTypeSelect.hidden = true;
           tools.append(searchInput,categorySelect);
         }
+        const publishedTotal = el("p", "abq-library-total", "");
         const grid = el("div", "abq-articles-grid");
         const count = el("p", "abq-article-meta", "");
-        root.append(sectionGrid,tools,count,grid);
+        root.append(publishedTotal,sectionGrid,tools,count,grid);
 
         function renderSections() {
           sectionGrid.replaceChildren();
@@ -613,6 +615,15 @@
         function render() {
           renderSections();
           renderAdminWorkspace();
+          const now = Date.now();
+          const publishedTotalCount = articles.filter(article => {
+            // An absent schedule means immediate publication. A present but invalid
+            // schedule is not proof of publication and must not inflate the public total.
+            if (article.scheduled_at == null || article.scheduled_at === "") return true;
+            const scheduledTime = Date.parse(article.scheduled_at);
+            return Number.isFinite(scheduledTime) && scheduledTime <= now;
+          }).length;
+          publishedTotal.textContent = "إجمالي المقالات والأبحاث المنشورة والمتاحة للعرض: " + publishedTotalCount;
           if (taxonomy) {
             const availableSpecialties = taxonomy.specialties.filter(item =>
               item.active !== 0 && (!selectedSectionId || String(item.primary_section_id) === selectedSectionId)
