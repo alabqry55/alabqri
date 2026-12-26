@@ -50,6 +50,21 @@
   }
   const headingText = "أحدث المقالات والأبحاث";
   const styleText = `
+    .abq-public-library-shell{position:relative;isolation:isolate;overflow:hidden;margin:1rem 0 1.15rem;padding:clamp(.75rem,2vw,1.35rem);border:3px solid #d7ad48;border-radius:24px;background:radial-gradient(ellipse at 50% -15%,rgba(255,225,135,.2),transparent 42%),linear-gradient(138deg,#061d50 0%,#0b347c 34%,#1455a0 62%,#08285f 100%);box-shadow:0 17px 38px rgba(5,25,67,.22),inset 0 0 0 2px rgba(255,231,164,.2);direction:rtl;text-align:right}
+    .abq-public-library-shell:before{content:"";position:absolute;inset:8px;border:1px solid rgba(245,211,126,.65);border-radius:16px;pointer-events:none}
+    .abq-public-library-hero{position:relative;display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:clamp(1rem,2.5vw,1.8rem) .65rem 1.1rem;color:#fff}
+    .abq-public-library-copy{min-width:0}
+    .abq-public-library-kicker{margin:0 0 .5rem;color:#ffdf86;font-size:.78rem;font-weight:900;letter-spacing:.1em}
+    .abq-public-library-hero h2{margin:0;color:#fff4d2;font-size:clamp(1.4rem,3vw,2.2rem);font-weight:950;line-height:1.5}
+    .abq-public-library-hero p{max-width:850px;margin:.5rem 0 0;color:#f1f6ff;font-size:clamp(.88rem,1.5vw,1.02rem);line-height:2}
+    .abq-public-library-mark{display:grid;place-items:center;flex:0 0 clamp(68px,9vw,104px);width:clamp(68px,9vw,104px);aspect-ratio:1;border:3px double #f6d77e;border-radius:50%;background:radial-gradient(circle at 32% 23%,#fff9dc 0%,#f1d078 20%,#c18d2e 43%,#1554a0 47%,#08265d 78%,#061b49 100%);box-shadow:0 0 0 5px rgba(245,211,126,.15),0 8px 22px rgba(0,0,0,.25),inset 0 0 0 3px rgba(255,255,255,.2);color:#fff4c8;font-size:2rem}
+    .abq-public-library-nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.75rem;margin:0 .2rem .5rem;padding:.8rem .5rem .7rem;border-top:1px solid rgba(248,219,145,.5);background:linear-gradient(90deg,transparent,rgba(255,255,255,.07),transparent)}
+    .abq-public-library-nav button{min-width:0;min-height:56px;padding:.8rem 1rem;border:2px solid #f1d17a;border-radius:13px;background:linear-gradient(145deg,#173f98,#0d2c70 52%,#071e55);color:#fff0b7;font:inherit;font-weight:950;cursor:pointer}
+    .abq-public-library-nav button[aria-pressed="true"]{border-color:#fff3c5;background:linear-gradient(145deg,#fff8e5,#f2d27d 55%,#c99736);color:#09275e}
+    .abq-public-books-panel{margin:.5rem .2rem .4rem;padding:1rem;border:1px solid #e5c76f;border-radius:14px;background:#fffaf0;color:#17345f;line-height:1.9}
+    .abq-public-books-panel[hidden]{display:none}
+    @media(max-width:560px){.abq-public-library-shell{padding:.55rem;border-width:2px;border-radius:17px}.abq-public-library-shell:before{inset:5px}.abq-public-library-hero{gap:.65rem;padding:.85rem .45rem}.abq-public-library-mark{flex-basis:58px;width:58px;font-size:1.45rem}.abq-public-library-kicker{font-size:.64rem}.abq-public-library-hero h2{font-size:1.3rem}.abq-public-library-hero p{font-size:.81rem;line-height:1.8}.abq-public-library-nav{grid-template-columns:1fr;gap:.5rem;padding:.6rem .3rem}.abq-public-library-nav button{min-height:48px}}
+
     .abq-articles-library{direction:rtl;text-align:right;margin:1rem 0;width:100%;max-width:none;min-width:0;box-sizing:border-box;font-family:inherit}
     .abq-library-intro{display:block;margin:2px 0!important;padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;outline:0!important;line-height:1.9;font-size:1rem;color:#24352d;white-space:pre-line}#abq-unified-4way-nav .abq-unified-core img{pointer-events:none!important;cursor:default!important}
     .abq-library-sections{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:.8rem;margin:1rem 0}
@@ -302,6 +317,59 @@
       style.textContent = styleText;
       document.head.appendChild(style);
     }
+    const libraryShell = document.createElement("section");
+    libraryShell.className = "abq-public-library-shell";
+    libraryShell.setAttribute("aria-label", "مكتبة وأبحاث العبقري");
+    const publicHero = document.createElement("header");
+    publicHero.className = "abq-public-library-hero";
+    const publicCopy = document.createElement("div");
+    publicCopy.className = "abq-public-library-copy";
+    const publicKicker = document.createElement("div");
+    publicKicker.className = "abq-public-library-kicker";
+    publicKicker.textContent = "✦ ALABQRI • KNOWLEDGE LIBRARY";
+    const publicTitle = document.createElement("h2");
+    publicTitle.textContent = "مكتبة وأبحاث العبقري";
+    const publicDescription = document.createElement("p");
+    publicDescription.textContent = "وجهتك المعرفية للمقالات والأبحاث والكتب والمراجع؛ معرفة موثوقة، وتصنيف منظم، وتجربة قراءة تليق بالباحث والقارئ.";
+    publicCopy.append(publicKicker, publicTitle, publicDescription);
+    const publicMark = document.createElement("div");
+    publicMark.className = "abq-public-library-mark";
+    publicMark.textContent = "✧";
+    publicMark.setAttribute("aria-hidden", "true");
+    publicHero.append(publicCopy, publicMark);
+    const publicNav = document.createElement("nav");
+    publicNav.className = "abq-public-library-nav";
+    publicNav.setAttribute("aria-label", "مسارات مكتبة وأبحاث العبقري");
+    const publicArticlesButton = document.createElement("button");
+    publicArticlesButton.type = "button";
+    publicArticlesButton.textContent = "📰 المقالات والأبحاث";
+    publicArticlesButton.setAttribute("aria-pressed", "true");
+    const publicBooksButton = document.createElement("button");
+    publicBooksButton.type = "button";
+    publicBooksButton.textContent = "📚 الكتب والمراجع";
+    publicBooksButton.setAttribute("aria-pressed", "false");
+    publicNav.append(publicArticlesButton, publicBooksButton);
+    const publicBooksPanel = document.createElement("section");
+    publicBooksPanel.className = "abq-public-books-panel";
+    publicBooksPanel.hidden = true;
+    const publicBooksTitle = document.createElement("h3");
+    publicBooksTitle.textContent = "📚 مكتبة الكتب والمراجع";
+    const publicBooksNote = document.createElement("p");
+    publicBooksNote.textContent = "مساحة الكتب والمراجع متاحة ضمن المكتبة. يجري استكمال تشغيل الفهرس والقراءة والتحميل بعد اختبار منظومتها المستقلة.";
+    publicBooksPanel.append(publicBooksTitle, publicBooksNote);
+    publicArticlesButton.addEventListener("click", () => {
+      publicArticlesButton.setAttribute("aria-pressed", "true");
+      publicBooksButton.setAttribute("aria-pressed", "false");
+      publicBooksPanel.hidden = true;
+      root.hidden = false;
+    });
+    publicBooksButton.addEventListener("click", () => {
+      publicBooksButton.setAttribute("aria-pressed", "true");
+      publicArticlesButton.setAttribute("aria-pressed", "false");
+      root.hidden = true;
+      publicBooksPanel.hidden = false;
+    });
+    libraryShell.append(publicHero, publicNav, publicBooksPanel);
     const root = document.createElement("div");
     root.className = "abq-articles-library";
     root.setAttribute("aria-live", "polite");
@@ -431,8 +499,9 @@
     if (articleTab) legacySearchObserver.observe(articleTab, { childList: true, subtree: true });
     const articleHero = heading.closest(".hero-bg");
     heading.remove();
-    if (articleHero) articleHero.insertAdjacentElement("afterend", root);
-    else section.appendChild(root);
+    if (articleHero) articleHero.insertAdjacentElement("afterend", libraryShell);
+    else section.appendChild(libraryShell);
+    libraryShell.insertAdjacentElement("afterend", root);
     const status = document.createElement("div");
     status.className = "abq-articles-status";
     status.textContent = "جارٍ تحميل الأبحاث والمقالات...";
