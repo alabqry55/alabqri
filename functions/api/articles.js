@@ -2,6 +2,13 @@ import { scheduledArticles } from "../_lib/articles-schedule-2026.js";
 import { readOwnerSession } from "../_lib/admin-auth.js";
 /** Cloudflare Pages Function: D1-backed articles library. */
 const CATEGORIES = new Set(["القرآن الكريم وعلومه","الحديث الشريف وعلومه","السيرة والتاريخ الإسلامي","العقيدة والفقه والعلوم الشرعية","التنمية البشرية","الطب التكميلي","الأذكار والاتزان","الأسرة والتربية والعلاقات الإنسانية","البحث العلمي","موضوعات معرفية"]);
+const SECTION_CATEGORY_BY_ID = new Map([
+  ["quran","القرآن الكريم وعلومه"],["hadith","الحديث الشريف وعلومه"],
+  ["seerah-history","السيرة والتاريخ الإسلامي"],["aqeedah-fiqh","العقيدة والفقه والعلوم الشرعية"],
+  ["dhikr-balance","الأذكار والاتزان"],["islamic-psychology-development","التنمية البشرية"],
+  ["complementary-health","الطب التكميلي"],["family-education","الأسرة والتربية والعلاقات الإنسانية"],
+  ["research-studies","البحث العلمي"],["knowledge-thought","موضوعات معرفية"]
+]);
 const json = (data, status = 200) => new Response(JSON.stringify(data), {status, headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"}});
 const validId = id => typeof id === "string" && /^[A-Za-z0-9_-]{1,80}$/.test(id);
 
@@ -92,6 +99,28 @@ const sameArticle = (article, canonical) =>
   normalizeTitle(article?.title) === normalizeTitle(canonical.title) ||
   (canonical.id === canonicalAzkarArticle.id &&
     normalizeTitle(article?.title).includes("اثر الاذكار في الاتزان النفسي"));
+
+async function validateArticleClassification(db, input, category) {
+  if (!input || typeof input !== "object" || Array.isArray(input)) return { error: "بيانات التصنيف غير صالحة." };
+  const sectionId = String(input.primarySectionId || input.primary_section_id || "");
+  const specialtyId = String(input.primarySpecialtyId || input.primary_specialty_id || "");
+  const contentTypeId = String(input.contentTypeId || input.content_type_id || "");
+  const valid = value => /^[A-Za-z0-9_-]{1,80}$/.test(value);
+  if (!valid(sectionId) || !valid(contentTypeId) || (specialtyId && !valid(specialtyId))) return { error: "اختر القسم الرئيسي ونوع المحتوى من القوائم المعتمدة." };
+  if (SECTION_CATEGORY_BY_ID.get(sectionId) !== category) return { error: "القسم الرئيسي لا يتطابق مع تصنيف المقال؛ أعد اختيار القسم." };
+  const tables = await db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name IN ('library_sections','library_specialties','library_content_types','library_article_classification')").all();
+  const present = new Set((tables.results || []).map(row => String(row.name || "")));
+  if (["library_sections","library_specialties","library_content_types","library_article_classification"].some(name => !present.has(name))) return { unavailable: true, error: "منظومة التصنيف غير مكتملة في قاعدة البيانات؛ لم يُحفظ المقال." };
+  const section = await db.prepare("SELECT id FROM library_sections WHERE id=?1 AND active=1").bind(sectionId).first();
+  if (!section) return { error: "القسم المختار غير موجود أو غير نشط." };
+  const type = await db.prepare("SELECT id FROM library_content_types WHERE id=?1 AND active=1").bind(contentTypeId).first();
+  if (!type) return { error: "نوع المحتوى المختار غير موجود أو غير نشط." };
+  if (specialtyId) {
+    const specialty = await db.prepare("SELECT id FROM library_specialties WHERE id=?1 AND primary_section_id=?2 AND active=1").bind(specialtyId,sectionId).first();
+    if (!specialty) return { error: "التخصص المختار لا يتبع القسم الرئيسي المحدد أو أنه غير نشط." };
+  }
+  return { value: { primarySectionId:sectionId, primarySpecialtyId:specialtyId || null, contentTypeId } };
+}
 
 async function ensureTable(db) {
   await db.prepare(`CREATE TABLE IF NOT EXISTS articles (
@@ -227,6 +256,13 @@ export async function onRequest({request, env}) {
       if (!a || !validId(String(a.id||"")) || typeof a.title !== "string" || !a.title.trim() || a.title.length>240 || typeof a.content !== "string" || !a.content.trim() || a.content.length>200000 || !CATEGORIES.has(a.category) || typeof a.excerpt !== "string" || a.excerpt.length>2000 || typeof a.date !== "string" || a.date.length>80) return json({error:"Invalid article fields."},400);
       let metadata;
       try { metadata = metadataForSave(a); } catch (error) { return json({error:error.message},400); }
+      let classification = null;
+      if (a.classification !== undefined && a.classification !== null) {
+        const checked = await validateArticleClassification(env.DB,a.classification,a.category);
+        if (checked.unavailable) return json({error:checked.error,code:"TAXONOMY_NOT_READY"},503);
+        if (checked.error) return json({error:checked.error},400);
+        classification = checked.value;
+      }
       const scheduledAt = a.scheduledAt == null || a.scheduledAt === "" ? null : String(a.scheduledAt);
       if (scheduledAt !== null && (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:?\d{2})$/.test(scheduledAt) || Number.isNaN(Date.parse(scheduledAt)))) {
         return json({error:"Invalid scheduled publication date."},400);
@@ -237,19 +273,41 @@ export async function onRequest({request, env}) {
       if (duplicate) return json({error:"يوجد مقال آخر بالعنوان نفسه. عدّل المقال الموجود بدل إنشاء نسخة مكررة.", duplicateId:duplicate.id},409);
       const canonicalDuplicate = canonicalArticles.find(item => item.id !== String(a.id) && normalizeTitle(item.title) === normalizedNewTitle);
       if (canonicalDuplicate) return json({error:"العنوان موجود بالفعل ضمن المقالات المرجعية؛ راجع المقال الحالي بدل تكراره.", duplicateId:canonicalDuplicate.id},409);
-      await env.DB.batch([
+      const statements = [
         env.DB.prepare(`INSERT INTO articles(id,title,category,date,excerpt,content,scheduled_at,tags_json,seo_title,seo_description,seo_keywords,canonical_url,og_image,updated_at)
           VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,CURRENT_TIMESTAMP)
           ON CONFLICT(id) DO UPDATE SET title=excluded.title,category=excluded.category,date=excluded.date,excerpt=excluded.excerpt,content=excluded.content,scheduled_at=excluded.scheduled_at,tags_json=excluded.tags_json,seo_title=excluded.seo_title,seo_description=excluded.seo_description,seo_keywords=excluded.seo_keywords,canonical_url=excluded.canonical_url,og_image=excluded.og_image,updated_at=CURRENT_TIMESTAMP`)
-          .bind(String(a.id),a.title.trim(),a.category,a.date,a.excerpt,a.content,scheduledAt,JSON.stringify(metadata.tags),metadata.seoTitle,metadata.seoDescription,metadata.seoKeywords,metadata.canonicalUrl,metadata.ogImage),
-        env.DB.prepare("INSERT INTO article_admin_audit(actor,action,article_id,details) VALUES(?1,?2,?3,?4)")
-          .bind(ownerSession.login,scheduledAt ? "schedule_or_update" : "publish_or_update",String(a.id),String(scheduledAt || "published").slice(0,500))
-      ]);
+          .bind(String(a.id),a.title.trim(),a.category,a.date,a.excerpt,a.content,scheduledAt,JSON.stringify(metadata.tags),metadata.seoTitle,metadata.seoDescription,metadata.seoKeywords,metadata.canonicalUrl,metadata.ogImage)
+      ];
+      if (classification) {
+        statements.push(env.DB.prepare(`INSERT INTO library_article_classification
+          (article_id,primary_section_id,primary_specialty_id,content_type_id,editorial_status,editorial_note)
+          VALUES(?1,?2,?3,?4,'pending_review','')
+          ON CONFLICT(article_id) DO UPDATE SET
+            primary_section_id=excluded.primary_section_id,
+            primary_specialty_id=excluded.primary_specialty_id,
+            content_type_id=excluded.content_type_id,
+            updated_at=CURRENT_TIMESTAMP`)
+          .bind(String(a.id),classification.primarySectionId,classification.primarySpecialtyId,classification.contentTypeId));
+      }
+      const auditDetails = classification ? JSON.stringify({scheduledAt:scheduledAt || null,classification}) : String(scheduledAt || "published").slice(0,500);
+      statements.push(env.DB.prepare("INSERT INTO article_admin_audit(actor,action,article_id,details) VALUES(?1,?2,?3,?4)")
+        .bind(ownerSession.login,classification ? "save_and_classify" : (scheduledAt ? "schedule_or_update" : "publish_or_update"),String(a.id),auditDetails));
+      await env.DB.batch(statements);
       const saved = await env.DB.prepare("SELECT id,title,category,date,excerpt,content,scheduled_at,tags_json,seo_title,seo_description,seo_keywords,canonical_url,og_image FROM articles WHERE id=?1").bind(String(a.id)).first();
       if (!saved || saved.title !== a.title.trim() || saved.category !== a.category || saved.date !== a.date || saved.excerpt !== a.excerpt || saved.content !== a.content || (saved.scheduled_at || null) !== scheduledAt || saved.tags_json !== JSON.stringify(metadata.tags) || saved.seo_title !== metadata.seoTitle || saved.seo_description !== metadata.seoDescription || saved.seo_keywords !== metadata.seoKeywords || (saved.canonical_url || "") !== metadata.canonicalUrl || (saved.og_image || "") !== metadata.ogImage) {
         return json({error:"Article save could not be verified in D1."},503);
       }
-      return json({ok:true,id:a.id,scheduledAt,verified:true});
+      let verifiedClassification = null;
+      if (classification) {
+        verifiedClassification = await env.DB.prepare("SELECT primary_section_id,primary_specialty_id,content_type_id FROM library_article_classification WHERE article_id=?1").bind(String(a.id)).first();
+        if (!verifiedClassification || verifiedClassification.primary_section_id !== classification.primarySectionId ||
+            (verifiedClassification.primary_specialty_id || null) !== classification.primarySpecialtyId ||
+            verifiedClassification.content_type_id !== classification.contentTypeId) {
+          return json({error:"تم حفظ المقال، لكن تعذر التحقق من التصنيف المرتبط به."},503);
+        }
+      }
+      return json({ok:true,id:a.id,scheduledAt,classification:verifiedClassification,verified:true});
     }
     if (body.action === "saveMany" || body.action === "seedSchedule") {
       const incoming = body.action === "seedSchedule" ? scheduledArticles : body.articles;

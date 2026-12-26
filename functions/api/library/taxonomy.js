@@ -1,3 +1,4 @@
+import { readOwnerSession } from "../../_lib/admin-auth.js";
 const json = (data, status = 200) => new Response(JSON.stringify(data), {
   status,
   headers: {
@@ -28,7 +29,8 @@ const TABLES = {
     name: "library_article_classification",
     columns: ["article_id", "primary_section_id", "primary_specialty_id", "content_type_id"],
     sql: "SELECT article_id,primary_section_id,primary_specialty_id,content_type_id FROM library_article_classification WHERE article_id IN (SELECT id FROM articles WHERE scheduled_at IS NULL OR julianday(scheduled_at) <= julianday('now')) ORDER BY article_id ASC",
-    legacySql: "SELECT article_id,primary_section_id,primary_specialty_id,content_type_id FROM library_article_classification WHERE article_id IN (SELECT id FROM articles) ORDER BY article_id ASC"
+    legacySql: "SELECT article_id,primary_section_id,primary_specialty_id,content_type_id FROM library_article_classification WHERE article_id IN (SELECT id FROM articles) ORDER BY article_id ASC",
+    adminSql: "SELECT article_id,primary_section_id,primary_specialty_id,content_type_id FROM library_article_classification ORDER BY article_id ASC"
   }
 };
 
@@ -37,9 +39,9 @@ async function tableColumns(db, tableName) {
   return new Set((result.results || []).map(column => String(column.name || "")));
 }
 
-async function readRows(db, table) {
+async function readRows(db, table, isAdmin=false) {
   try {
-    return await db.prepare(table.sql).all();
+    return await db.prepare(isAdmin && table.adminSql ? table.adminSql : table.sql).all();
   } catch (error) {
     // Older article tables may not have the scheduling column yet. In that
     // schema the public articles API also treats every article as immediate.
@@ -86,6 +88,7 @@ export async function onRequest({ request, env }) {
       }, 503);
     }
 
+    const isAdmin = Boolean(await readOwnerSession(request, env));
     const tableEntries = Object.entries(TABLES);
     const columnSets = await Promise.all(
       tableEntries.map(([, table]) => tableColumns(env.DB, table.name))
@@ -113,7 +116,7 @@ export async function onRequest({ request, env }) {
     }
 
     const rows = await Promise.all(
-      tableEntries.map(([, table]) => readRows(env.DB, table))
+      tableEntries.map(([, table]) => readRows(env.DB, table, isAdmin))
     );
     const payload = { available: true };
     for (let index = 0; index < tableEntries.length; index++) {
