@@ -60,8 +60,9 @@
     .abq-library-section:disabled{cursor:default;opacity:.68}
     .abq-library-section strong{font-size:1rem;line-height:1.7}
     .abq-library-section small{color:#64748b;line-height:1.6}
-    .abq-articles-tools{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:.65rem;margin:1rem 0}
-    .abq-articles-tools input,.abq-articles-tools select{box-sizing:border-box;width:100%;min-width:0;padding:.75rem .85rem;border:1px solid #cbd5e1;border-radius:12px;background:#fff;color:#172033;font:inherit}
+    .abq-filter-frame{width:100%;box-sizing:border-box;margin:1rem 0;padding:14px;border:2px solid #2563eb;border-radius:18px;background:#fff}
+    .abq-articles-tools{display:grid;grid-template-columns:minmax(240px,1.5fr) repeat(3,minmax(170px,1fr));gap:.65rem;margin:0;direction:rtl;align-items:stretch}
+    .abq-articles-tools input,.abq-articles-tools select{box-sizing:border-box;width:100%;min-width:0;min-height:52px;padding:.75rem .85rem;border:2px solid #2563eb;border-radius:12px;background:#fff;color:#172033;font:inherit}
     .abq-articles-status{padding:1rem;border:1px solid #dbe3ee;border-radius:14px;background:#f8fafc;color:#334155;line-height:1.8}
     .abq-articles-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:1rem}
     .abq-article-card{min-width:0;padding:1rem;border:1px solid #d6e0ec;border-radius:16px;background:#fff;box-shadow:0 3px 12px #0f172a0a;color:#172033}
@@ -114,7 +115,8 @@
     .abq-workspace-note{padding:.75rem;border-right:3px solid #b88a2b;background:#fbfaf5;border-radius:8px;line-height:1.85}
     .abq-workspace-preview{padding:1rem;border:1px solid #d9e3dc;border-radius:14px;background:#fff;line-height:2;white-space:pre-wrap;overflow-wrap:anywhere}
     @media(max-width:560px){.abq-workspace-tab{width:100%;text-align:right}.abq-admin-workspace{padding:.75rem}}
-    @media(max-width:560px){.abq-articles-tools{grid-template-columns:1fr}.abq-library-section{min-height:92px}.abq-admin-bar>*{width:100%}.abq-editor-form{padding:.9rem}}
+    @media(max-width:900px){.abq-articles-tools{grid-template-columns:repeat(2,minmax(0,1fr))}.abq-articles-tools input{grid-column:1 / -1}}
+    @media(max-width:560px){.abq-filter-frame{padding:10px}.abq-articles-tools{grid-template-columns:1fr}.abq-articles-tools input{grid-column:auto}.abq-library-section{min-height:92px}.abq-admin-bar>*{width:100%}.abq-editor-form{padding:.9rem}}
 
     /* Unified approved blue frame for every boxed control and content panel in the library tab. */
     .abq-articles-library .abq-library-section,
@@ -302,6 +304,61 @@
       style.textContent = styleText;
       document.head.appendChild(style);
     }
+    const libraryShell = document.createElement("section");
+    libraryShell.className = "abq-public-library-shell";
+    libraryShell.setAttribute("aria-label", "مكتبة وأبحاث العبقري");
+    const publicHero = document.createElement("header");
+    publicHero.className = "abq-public-library-hero";
+    const publicCopy = document.createElement("div");
+    publicCopy.className = "abq-public-library-copy";
+    const publicKicker = document.createElement("div");
+    publicKicker.className = "abq-public-library-kicker";
+    publicKicker.textContent = "✦ ALABQRI • KNOWLEDGE LIBRARY";
+    const publicTitle = document.createElement("h2");
+    publicTitle.textContent = "مكتبة وأبحاث العبقري";
+    const publicDescription = document.createElement("p");
+    publicDescription.textContent = "وجهتك المعرفية للمقالات والأبحاث والكتب والمراجع؛ معرفة موثوقة، وتصنيف منظم، وتجربة قراءة تليق بالباحث والقارئ.";
+    publicCopy.append(publicKicker, publicTitle, publicDescription);
+    const publicMark = document.createElement("div");
+    publicMark.className = "abq-public-library-mark";
+    publicMark.textContent = "✧";
+    publicMark.setAttribute("aria-hidden", "true");
+    publicHero.append(publicCopy, publicMark);
+    const publicNav = document.createElement("nav");
+    publicNav.className = "abq-public-library-nav";
+    publicNav.setAttribute("aria-label", "مسارات مكتبة وأبحاث العبقري");
+    const publicArticlesButton = document.createElement("button");
+    publicArticlesButton.type = "button";
+    publicArticlesButton.textContent = "📰 المقالات والأبحاث";
+    publicArticlesButton.setAttribute("aria-pressed", "true");
+    const publicBooksButton = document.createElement("button");
+    publicBooksButton.type = "button";
+    publicBooksButton.textContent = "📚 الكتب والمراجع";
+    publicBooksButton.setAttribute("aria-pressed", "false");
+    publicNav.append(publicArticlesButton, publicBooksButton);
+    const publicBooksPanel = document.createElement("section");
+    publicBooksPanel.className = "abq-public-books-panel";
+    publicBooksPanel.hidden = true;
+    const publicBooksTitle = document.createElement("h3");
+    publicBooksTitle.textContent = "📚 مكتبة الكتب والمراجع";
+    const publicBooksNote = document.createElement("p");
+    publicBooksNote.textContent = "مساحة الكتب والمراجع متاحة ضمن المكتبة. يجري استكمال تشغيل الفهرس والقراءة والتحميل بعد اختبار منظومتها المستقلة.";
+    publicBooksPanel.append(publicBooksTitle, publicBooksNote);
+    publicArticlesButton.addEventListener("click", () => {
+      publicArticlesButton.setAttribute("aria-pressed", "true");
+      publicBooksButton.setAttribute("aria-pressed", "false");
+      publicBooksPanel.hidden = true;
+      root.hidden = false;
+    });
+    publicBooksButton.addEventListener("click", () => {
+      publicBooksButton.setAttribute("aria-pressed", "true");
+      publicArticlesButton.setAttribute("aria-pressed", "false");
+      root.hidden = true;
+      publicBooksPanel.hidden = false;
+    });
+    libraryShell.append(publicHero, publicNav, publicBooksPanel);
+    const root = document.createElement("div");
+    root.className = "abq-articles-library";
     const root = document.createElement("div");
     root.className = "abq-articles-library";
     root.setAttribute("aria-live", "polite");
@@ -431,8 +488,9 @@
     if (articleTab) legacySearchObserver.observe(articleTab, { childList: true, subtree: true });
     const articleHero = heading.closest(".hero-bg");
     heading.remove();
-    if (articleHero) articleHero.insertAdjacentElement("afterend", root);
-    else section.appendChild(root);
+    if (articleHero) articleHero.insertAdjacentElement("afterend", libraryShell);
+    else section.appendChild(libraryShell);
+    libraryShell.insertAdjacentElement("afterend", root);
     const status = document.createElement("div");
     status.className = "abq-articles-status";
     status.textContent = "جارٍ تحميل الأبحاث والمقالات...";
@@ -588,9 +646,11 @@
           contentTypeSelect.hidden = true;
           tools.append(searchInput,categorySelect);
         }
+        const filterFrame = el("div","abq-filter-frame");
+        filterFrame.appendChild(tools);
         const grid = el("div", "abq-articles-grid");
         const count = el("p", "abq-article-meta", "");
-        root.append(sectionGrid,tools,count,grid);
+        root.append(sectionGrid,filterFrame,count,grid);
 
         function renderSections() {
           sectionGrid.replaceChildren();
