@@ -7,7 +7,8 @@
     "dev": "wrangler pages dev .",
     "deploy": "wrangler pages deploy . --project-name alabqri",
     "check": "wrangler deploy --dry-run",
-    "test:security": "node --experimental-default-type=module --test tests/security/*.test.mjs"
+    "test:security": "node --experimental-default-type=module --test tests/security/*.test.mjs",
+    "verify:one-command": "npm run check && npm run test:security"
   },
   "devDependencies": {
     "wrangler": "^4.40.0"
