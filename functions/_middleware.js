@@ -2,15 +2,25 @@
  * ALABQRI HTML request accounting.
  * Every successful HTML GET is one visit, including repeat opens and bots.
  * Browser identity is tracked separately for the live-presence indicator.
+ *
+ * D1 writes run in the Pages waitUntil lifecycle when available. A bounded
+ * retry sequence improves resilience to transient D1 failures while keeping
+ * the HTML response independent of accounting latency.
  */
+const RETRY_DELAYS_MS = [0, 250, 1000, 3000];
+
 export async function onRequest(context) {
   const response = await context.next();
   const request = context.request;
   const url = new URL(request.url);
   const contentType = response.headers.get("content-type") || "";
 
-  if (request.method !== "GET" || response.status < 200 || response.status >= 300 ||
-      !contentType.toLowerCase().includes("text/html")) {
+  if (
+    request.method !== "GET" ||
+    response.status < 200 ||
+    response.status >= 300 ||
+    !contentType.toLowerCase().includes("text/html")
+  ) {
     return response;
   }
 
@@ -18,56 +28,53 @@ export async function onRequest(context) {
   if (!db) return response;
 
   const visitDate = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Africa/Cairo", year: "numeric", month: "2-digit", day: "2-digit"
+    timeZone: "Africa/Cairo",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit"
   }).format(new Date());
+
   const cookieHeader = request.headers.get("Cookie") || "";
   const isBot = /bot|crawler|spider|slurp|preview|fetcher|monitor|headless/i.test(
     request.headers.get("User-Agent") || ""
   );
-  // Cloudflare Ray ID makes retries of the same edge request idempotent.
-  // A new browser open receives a new Ray ID and therefore a new pageview.
+
+  // Preserve the same ID across every retry. D1's primary key and
+  // ON CONFLICT clause make a repeated delivery idempotent.
   const requestId = request.headers.get("cf-ray") || crypto.randomUUID();
   const cookieId = readCookie(cookieHeader, "abq_vid");
   const browserId = isBot
     ? `bot:${requestId}`
     : (cookieId || crypto.randomUUID());
 
-  const statements = [
-    db.prepare(`INSERT INTO visitor_pageviews (request_id, visit_date, path, is_bot)
-      VALUES (?1, ?2, ?3, ?4) ON CONFLICT(request_id) DO NOTHING`)
-      .bind(requestId, visitDate, url.pathname, isBot ? 1 : 0),
-    db.prepare(`INSERT INTO visitor_browser_registry (browser_id)
-      VALUES (?1) ON CONFLICT(browser_id) DO UPDATE SET last_seen = CURRENT_TIMESTAMP`)
-      .bind(browserId)
-  ];
+  const pageview = { requestId, visitDate, path: url.pathname, isBot, browserId };
 
-  // Keep a separate non-bot unique-browser statistic; it does not drive
-  // the cumulative or daily visit counters.
-  if (!isBot) {
-    statements.push(
-      db.prepare(`INSERT INTO visitor_daily_unique (browser_id, visit_date)
-        VALUES (?1, ?2) ON CONFLICT(browser_id, visit_date) DO NOTHING`)
-        .bind(browserId, visitDate)
-    );
-  }
-
-  try {
-    await db.batch(statements);
-  } catch (error) {
-    // Fail open: accounting storage failure must not take the website offline.
-    // Emit a structured signal so dropped pageviews are observable in Workers logs.
-    console.error("[visitor-counter] D1 pageview batch failed", {
+  const accountingTask = persistPageviewWithRetry(db, pageview).catch(error => {
+    console.error("[visitor-counter] D1 pageview persistence exhausted retries", {
       requestId,
       path: url.pathname,
+      attempts: RETRY_DELAYS_MS.length,
       error: error instanceof Error ? error.message : String(error)
     });
+  });
+
+  // Pages Functions supplies waitUntil on the execution context. It allows
+  // bounded background work after the response is returned, but is not a
+  // durable queue. If unavailable (e.g. a simple local harness), await the
+  // same bounded task so errors remain observable to the caller/test.
+  if (typeof context.waitUntil === "function") {
+    context.waitUntil(accountingTask);
+  } else {
+    await accountingTask;
   }
 
   let output = response;
   if (!isBot && !cookieId) {
     const headers = new Headers(response.headers);
-    headers.append("Set-Cookie",
-      `abq_vid=${encodeURIComponent(browserId)}; Path=/; Max-Age=31536000; SameSite=Lax; Secure; HttpOnly`);
+    headers.append(
+      "Set-Cookie",
+      `abq_vid=${encodeURIComponent(browserId)}; Path=/; Max-Age=31536000; SameSite=Lax; Secure; HttpOnly`
+    );
     output = new Response(response.body, {
       status: response.status,
       statusText: response.statusText,
@@ -85,6 +92,47 @@ export async function onRequest(context) {
       }
     })
     .transform(output);
+}
+
+async function persistPageviewWithRetry(db, pageview) {
+  let lastError;
+
+  for (let attempt = 0; attempt < RETRY_DELAYS_MS.length; attempt += 1) {
+    const delay = RETRY_DELAYS_MS[attempt];
+    if (delay > 0) await sleep(delay);
+
+    // Rebuild prepared statements for every attempt. Keep the pageview,
+    // browser registry, and daily-unique writes in one D1 batch.
+    const statements = [
+      db.prepare(`INSERT INTO visitor_pageviews (request_id, visit_date, path, is_bot)
+        VALUES (?1, ?2, ?3, ?4) ON CONFLICT(request_id) DO NOTHING`)
+        .bind(pageview.requestId, pageview.visitDate, pageview.path, pageview.isBot ? 1 : 0),
+      db.prepare(`INSERT INTO visitor_browser_registry (browser_id)
+        VALUES (?1) ON CONFLICT(browser_id) DO UPDATE SET last_seen = CURRENT_TIMESTAMP`)
+        .bind(pageview.browserId)
+    ];
+
+    if (!pageview.isBot) {
+      statements.push(
+        db.prepare(`INSERT INTO visitor_daily_unique (browser_id, visit_date)
+          VALUES (?1, ?2) ON CONFLICT(browser_id, visit_date) DO NOTHING`)
+          .bind(pageview.browserId, pageview.visitDate)
+      );
+    }
+
+    try {
+      await db.batch(statements);
+      return;
+    } catch (error) {
+      lastError = error;
+    }
+  }
+
+  throw lastError || new Error("D1 pageview persistence failed without an error");
+}
+
+function sleep(ms) {
+  return new Promise(resolve => setTimeout(resolve, ms));
 }
 
 function readCookie(header, name) {

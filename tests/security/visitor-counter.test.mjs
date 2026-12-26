@@ -16,6 +16,8 @@ class MockD1 {
     this.registry = new Map();
     this.dailyUnique = new Set();
     this.failBatch = false;
+    this.failBatchCount = 0;
+    this.batchAttempts = 0;
   }
   prepare(sql) {
     const statement = { sql, values: [], bind(...values) { this.values = values; return this; } };
@@ -40,7 +42,11 @@ class MockD1 {
     return statement;
   }
   async batch(statements) {
-    if (this.failBatch) throw new Error("simulated D1 failure");
+    this.batchAttempts += 1;
+    if (this.failBatch || this.failBatchCount > 0) {
+      if (this.failBatchCount > 0) this.failBatchCount -= 1;
+      throw new Error("simulated D1 failure");
+    }
     for (const s of statements) {
       const q = s.sql.replace(/\s+/g, " ").trim();
       if (q.startsWith("INSERT INTO visitor_pageviews")) {
@@ -72,10 +78,14 @@ function todayCairo() {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
 }
 
-function makeContext(db, { method = "GET", path = "/", type = "text/html; charset=utf-8", status = 200, ua = "Mozilla/5.0", ray = crypto.randomUUID(), cookie = "" } = {}) {
+function makeContext(db, { method = "GET", path = "/", type = "text/html; charset=utf-8", status = 200, ua = "Mozilla/5.0", ray = crypto.randomUUID(), cookie = "", defer = false } = {}) {
   const request = new Request("https://alabqri.example" + path, { method, headers: { "user-agent": ua, "cf-ray": ray, ...(cookie ? { cookie } : {}) } });
-  const response = new Response("<html><body>ok</body></html>", { status, headers: { "content-type": type } });
-  return { request, env: { DB: db }, next: async () => response };
+  const response = new Response("ok", { status, headers: { "content-type": type } });
+  const pending = [];
+  const context = { request, env: { DB: db }, next: async () => response };
+  if (defer) context.waitUntil = promise => pending.push(promise);
+  context.pending = pending;
+  return context;
 }
 
 test("migration defines the one-time 4655 opening balance and idempotent pageview trigger", () => {
@@ -120,25 +130,6 @@ test("middleware counts bots and automated requests instead of excluding them", 
   }
 });
 
-test("middleware treats a repeated request ID as one pageview", async () => {
-  const db = new MockD1();
-  const oldRewriter = globalThis.HTMLRewriter;
-  globalThis.HTMLRewriter = MockHTMLRewriter;
-  try {
-    const first = await middleware(makeContext(db, { ray: "ray-idempotent-1" }));
-    const cookie = first.headers.get("set-cookie");
-    await middleware(makeContext(db, {
-      ray: "ray-idempotent-1",
-      cookie: cookie.split(";")[0]
-    }));
-    assert.equal(db.state.new_pageviews, 1);
-    assert.equal(db.pageviews.size, 1);
-  } finally {
-    if (oldRewriter === undefined) delete globalThis.HTMLRewriter;
-    else globalThis.HTMLRewriter = oldRewriter;
-  }
-});
-
 test("middleware ignores non-HTML, non-GET, and unsuccessful responses", async () => {
   const db = new MockD1();
   for (const options of [
@@ -153,7 +144,28 @@ test("middleware ignores non-HTML, non-GET, and unsuccessful responses", async (
   assert.equal(db.state.new_pageviews, 0);
 });
 
-test("middleware fails open but emits an accounting error when D1 batch fails", async () => {
+test("middleware retries a transient D1 failure in waitUntil and counts the request once", async () => {
+  const db = new MockD1();
+  db.failBatchCount = 1;
+  const oldRewriter = globalThis.HTMLRewriter;
+  globalThis.HTMLRewriter = MockHTMLRewriter;
+  try {
+    const context = makeContext(db, { ray: "ray-retry-success-1", defer: true });
+    const response = await middleware(context);
+    assert.equal(response.status, 200);
+    assert.equal(context.pending.length, 1);
+    assert.equal(db.state.new_pageviews, 0, "background persistence has not completed yet");
+    await Promise.all(context.pending);
+    assert.equal(db.batchAttempts, 2);
+    assert.equal(db.state.new_pageviews, 1);
+    assert.equal(db.pageviews.size, 1);
+  } finally {
+    if (oldRewriter === undefined) delete globalThis.HTMLRewriter;
+    else globalThis.HTMLRewriter = oldRewriter;
+  }
+});
+
+test("middleware keeps the page available and logs once after all D1 retries fail", async () => {
   const db = new MockD1();
   db.failBatch = true;
   const oldRewriter = globalThis.HTMLRewriter;
@@ -162,9 +174,14 @@ test("middleware fails open but emits an accounting error when D1 batch fails", 
   globalThis.HTMLRewriter = MockHTMLRewriter;
   console.error = (...args) => logged.push(args);
   try {
-    const response = await middleware(makeContext(db, { ray: "ray-fail-1" }));
+    const context = makeContext(db, { ray: "ray-retry-exhausted-1", defer: true });
+    const response = await middleware(context);
     assert.equal(response.status, 200);
+    await Promise.all(context.pending);
+    assert.equal(db.batchAttempts, 4);
+    assert.equal(db.state.new_pageviews, 0);
     assert.equal(logged.length, 1);
+    assert.match(logged[0][0], /persistence exhausted retries/);
   } finally {
     console.error = oldError;
     if (oldRewriter === undefined) delete globalThis.HTMLRewriter;
@@ -204,4 +221,33 @@ test("heartbeat without an identity is a no-op", async () => {
   const response = await heartbeatPost({ request: new Request("https://alabqri.example/api/visitors/heartbeat", { method: "POST" }), env: { DB: db } });
   assert.equal(response.status, 204);
   assert.equal(db.registry.size, 0);
+});
+
+test("same edge request is counted only once", async () => {
+  const db = new MockD1();
+  const oldRewriter = globalThis.HTMLRewriter;
+  globalThis.HTMLRewriter = MockHTMLRewriter;
+
+  try {
+    const first = await middleware(
+      makeContext(db, { ray: "ray-idempotency-check-001" })
+    );
+    const cookie = first.headers.get("set-cookie");
+
+    assert.equal(db.state.new_pageviews, 1);
+    assert.equal(db.pageviews.size, 1);
+
+    await middleware(
+      makeContext(db, {
+        ray: "ray-idempotency-check-001",
+        cookie: cookie.split(";")[0]
+      })
+    );
+
+    assert.equal(db.state.new_pageviews, 1);
+    assert.equal(db.pageviews.size, 1);
+  } finally {
+    if (oldRewriter === undefined) delete globalThis.HTMLRewriter;
+    else globalThis.HTMLRewriter = oldRewriter;
+  }
 });
