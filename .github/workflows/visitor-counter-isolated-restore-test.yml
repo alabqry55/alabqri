@@ -18,7 +18,7 @@ jobs:
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_D1_READONLY_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-      ALABQRI_VISITOR_TEST_D1_ID: ${{ vars.ALABQRI_VISITOR_TEST_D1_ID }}
+      ALABQRI_VISITOR_TEST_D1_ID: 2e6d9767-45cb-49a9-ac72-a3e3186f6782
       ALABQRI_PRODUCTION_D1_ID: ec89342f-1553-48e8-969e-07dc0b86b2a7
       ALABQRI_PREVIEW_D1_ID: 2ca83444-b79b-4b71-89a6-4dc9d16cf23e
       ALABQRI_TEST_D1_NAME: alabqri-post-0011-restore-20261219
@@ -41,6 +41,7 @@ jobs:
           test -n "$CLOUDFLARE_API_TOKEN" || { echo "::error::Missing CLOUDFLARE_D1_READONLY_TOKEN"; exit 1; }
           test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "::error::Missing CLOUDFLARE_ACCOUNT_ID"; exit 1; }
           test -n "$ALABQRI_VISITOR_TEST_D1_ID" || { echo "::error::Missing ALABQRI_VISITOR_TEST_D1_ID repository variable"; exit 1; }
+          test "$ALABQRI_VISITOR_TEST_D1_ID" = "2e6d9767-45cb-49a9-ac72-a3e3186f6782" || { echo "::error::Unexpected isolated test D1 ID"; exit 1; }
           test "$ALABQRI_VISITOR_TEST_D1_ID" != "$ALABQRI_PRODUCTION_D1_ID" || { echo "::error::Refusing Production D1 as test target"; exit 1; }
           test "$ALABQRI_VISITOR_TEST_D1_ID" != "$ALABQRI_PREVIEW_D1_ID" || { echo "::error::Refusing Preview D1 as test target"; exit 1; }
 
@@ -67,13 +68,12 @@ jobs:
           test -s migrations/0011_visitor_counter_opening_4655.sql
           sha256sum migrations/0011_visitor_counter_opening_4655.sql | tee migration.sha256
 
-      - name: Export Production and isolated test D1 read-only
+      - name: Export isolated test D1 read-only
         shell: bash
         run: |
           set -euo pipefail
-          npx --yes wrangler@4.170.0 d1 export "$ALABQRI_PRODUCTION_D1_NAME" --remote --output ./production-readonly.sql
           npx --yes wrangler@4.170.0 d1 export "$ALABQRI_TEST_D1_NAME" --remote --output ./isolated-test-readonly.sql
-          sha256sum production-readonly.sql isolated-test-readonly.sql | tee exports.sha256
+          sha256sum isolated-test-readonly.sql | tee exports.sha256
 
       - name: Validate both SQL exports locally without remote writes
         shell: bash
@@ -82,7 +82,7 @@ jobs:
           python3 - <<'PY'
           import json, sqlite3
           from pathlib import Path
-          for filename in ("production-readonly.sql", "isolated-test-readonly.sql"):
+          for filename in ("isolated-test-readonly.sql",):
               db = sqlite3.connect(":memory:")
               db.executescript(Path(filename).read_text(encoding="utf-8"))
               integrity = db.execute("PRAGMA integrity_check").fetchone()[0]
@@ -109,9 +109,7 @@ jobs:
             d1-database-metadata.json
             migration.sha256
             exports.sha256
-            production-readonly.sql
             isolated-test-readonly.sql
-            production-readonly.sql.inventory.json
             isolated-test-readonly.sql.inventory.json
 
       - name: Explain safety boundary
@@ -120,8 +118,9 @@ jobs:
           {
             echo "## Read-only D1 preflight"
             echo "- Verified Production, Preview, and isolated test database identities through Cloudflare metadata."
-            echo "- Exported Production and isolated test D1 databases using read-only Wrangler export operations."
-            echo "- Validated exports locally with SQLite integrity_check and foreign_key_check."
+            echo "- Checked Production and Preview identities through metadata only; no SQL export was taken from either protected database."
+            echo "- Exported only the fixed-UUID isolated test D1 using a read-only Wrangler export operation."
+            echo "- Validated the isolated test export locally with SQLite integrity_check and foreign_key_check."
             echo "- No D1 writes, imports, restores, migrations, schema changes, merges, or deployments were performed."
             echo "- This workflow is a preflight and export-integrity check; it does not claim to prove a restore."
           } >> "$GITHUB_STEP_SUMMARY"
