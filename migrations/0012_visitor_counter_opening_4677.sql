@@ -1,4 +1,4 @@
-﻿-- ALABQRI Migration 0012
+-- ALABQRI Migration 0012
 -- Correct the isolated test counter opening balance from 4655 to 4677.
 -- Preserve all post-cutover pageviews and their accumulated count.
 -- Apply to the isolated test database only after identity verification.
