@@ -2,6 +2,9 @@ name: ALABQRI visitor counter read-only D1 preflight
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - ops/visitor-counter-rebuild-4677
 
 permissions:
   contents: read
