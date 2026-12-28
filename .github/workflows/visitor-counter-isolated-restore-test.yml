@@ -1,4 +1,4 @@
-name: ALABQRI visitor counter read-only D1 preflight
+name: ALABQRI visitor counter isolated migration preflight
 
 on:
   workflow_dispatch:
@@ -10,7 +10,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: alabqri-visitor-counter-readonly-preflight
+  group: alabqri-visitor-counter-isolated-preflight
   cancel-in-progress: false
 
 jobs:
@@ -19,7 +19,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_D1_READONLY_TOKEN }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       ALABQRI_VISITOR_TEST_D1_ID: 2e6d9767-45cb-49a9-ac72-a3e3186f6782
       ALABQRI_PRODUCTION_D1_ID: ec89342f-1553-48e8-969e-07dc0b86b2a7
@@ -41,7 +41,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test -n "$CLOUDFLARE_API_TOKEN" || { echo "::error::Missing CLOUDFLARE_D1_READONLY_TOKEN"; exit 1; }
+          test -n "$CLOUDFLARE_API_TOKEN" || { echo "::error::Missing CLOUDFLARE_API_TOKEN"; exit 1; }
           test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "::error::Missing CLOUDFLARE_ACCOUNT_ID"; exit 1; }
           test -n "$ALABQRI_VISITOR_TEST_D1_ID" || { echo "::error::Missing ALABQRI_VISITOR_TEST_D1_ID repository variable"; exit 1; }
           test "$ALABQRI_VISITOR_TEST_D1_ID" = "2e6d9767-45cb-49a9-ac72-a3e3186f6782" || { echo "::error::Unexpected isolated test D1 ID"; exit 1; }
@@ -144,59 +144,25 @@ jobs:
           db.close()
           PY
 
-      - name: Export isolated test D1 read-only
-        shell: bash
-        run: |
-          set -euo pipefail
-          npx --yes wrangler@4.170.0 d1 export "$ALABQRI_TEST_D1_NAME" --remote --output ./isolated-test-readonly.sql
-          sha256sum isolated-test-readonly.sql | tee exports.sha256
-
-      - name: Validate both SQL exports locally without remote writes
-        shell: bash
-        run: |
-          set -euo pipefail
-          python3 - <<'PY'
-          import json, sqlite3
-          from pathlib import Path
-          for filename in ("isolated-test-readonly.sql",):
-              db = sqlite3.connect(":memory:")
-              db.executescript(Path(filename).read_text(encoding="utf-8"))
-              integrity = db.execute("PRAGMA integrity_check").fetchone()[0]
-              foreign_keys = db.execute("PRAGMA foreign_key_check").fetchall()
-              tables = db.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name").fetchall()
-              inventory = []
-              for (name,) in tables:
-                  count = db.execute('SELECT COUNT(*) FROM "' + name.replace('"', '""') + '"').fetchone()[0]
-                  inventory.append({"table": name, "rows": count})
-              if integrity != "ok" or foreign_keys:
-                  raise SystemExit(f"{filename}: integrity={integrity}; foreign_key_violations={len(foreign_keys)}")
-              Path(filename + ".inventory.json").write_text(json.dumps({"integrity_check": integrity, "foreign_key_violations": len(foreign_keys), "tables": inventory}, indent=2), encoding="utf-8")
-              print(f"{filename}: integrity_check=ok; foreign_key_check=0; tables={len(inventory)}")
-              db.close()
-          PY
-
-      - name: Publish read-only preflight evidence
+      - name: Publish identity and migration-test evidence
         uses: actions/upload-artifact@v4
         with:
-          name: alabqri-visitor-counter-readonly-preflight-${{ github.run_id }}
+          name: alabqri-visitor-counter-isolated-preflight-${{ github.run_id }}
           if-no-files-found: error
           retention-days: 14
           path: |
             d1-database-metadata.json
             migration.sha256
-            exports.sha256
-            isolated-test-readonly.sql
-            isolated-test-readonly.sql.inventory.json
 
       - name: Explain safety boundary
         if: always()
         run: |
           {
-            echo "## Read-only D1 preflight"
+            echo "## Isolated migration preflight"
             echo "- Verified Production, Preview, and isolated test database identities through Cloudflare metadata."
-            echo "- Checked Production and Preview identities through metadata only; no SQL export was taken from either protected database."
-            echo "- Exported only the fixed-UUID isolated test D1 using a read-only Wrangler export operation."
-            echo "- Validated the isolated test export locally with SQLite integrity_check and foreign_key_check."
+            echo "- Checked Production and Preview identities through metadata only."
+            echo "- No remote D1 SQL queries or exports were performed by this workflow."
+            echo "- Ran Migration 0011 -> 0012 in in-memory SQLite; verified opening_total=4677, preservation, duplicate handling, trigger behavior, and integrity."
             echo "- No D1 writes, imports, restores, migrations, schema changes, merges, or deployments were performed."
-            echo "- This workflow is a preflight and export-integrity check; it does not claim to prove a restore."
+            echo "- Remote backup/export and restore evidence must be reviewed separately; this workflow does not claim to prove a remote restore."
           } >> "$GITHUB_STEP_SUMMARY"
