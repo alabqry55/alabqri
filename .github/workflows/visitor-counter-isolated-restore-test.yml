@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   verify-identities-and-exports:
-    name: Verify protected D1 identities and validate fresh exports
+    name: Verify D1 identities and isolated migration chain
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
@@ -69,7 +69,8 @@ jobs:
         run: |
           set -euo pipefail
           test -s migrations/0011_visitor_counter_opening_4655.sql
-          sha256sum migrations/0011_visitor_counter_opening_4655.sql | tee migration.sha256
+          test -s migrations/0012_visitor_counter_opening_4677.sql
+          sha256sum migrations/0011_visitor_counter_opening_4655.sql migrations/0012_visitor_counter_opening_4677.sql | tee migrations.sha256
 
       - name: Test migrations 0011 and 0012 in isolated in-memory SQLite
         shell: bash
@@ -152,7 +153,7 @@ jobs:
           retention-days: 14
           path: |
             d1-database-metadata.json
-            migration.sha256
+            migrations.sha256
 
       - name: Explain safety boundary
         if: always()
