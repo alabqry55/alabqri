@@ -15,6 +15,8 @@
 - `pageviews` = all recorded post-cutover HTML pageviews.
 - `bot_pageviews` = the subset matching the operational user-agent heuristic. Bot classification can be spoofed and does not exclude requests from totals.
 - Cloudflare Ray ID is the idempotency key when available. A retry of the same edge request does not double count; a separate page request is a separate visit.
+- The middleware must persist the pageview synchronously before returning a successful HTML response. It must not rely on `waitUntil` for accounting because that is not a durable queue.
+- If the D1 binding is missing or all bounded persistence retries fail, the middleware returns HTTP 503 with `Cache-Control: no-store` and `Retry-After: 1` rather than serving an uncounted successful HTML response. This favors count integrity over page availability during a D1 outage.
 - Static assets, API requests, and client-side route changes without a new HTML document request are not counted as pageviews.
 
 ## Live-presence indicator
