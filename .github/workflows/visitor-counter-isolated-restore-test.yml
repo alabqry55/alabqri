@@ -68,6 +68,79 @@ jobs:
           test -s migrations/0011_visitor_counter_opening_4655.sql
           sha256sum migrations/0011_visitor_counter_opening_4655.sql | tee migration.sha256
 
+      - name: Test migrations 0011 and 0012 in isolated in-memory SQLite
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import sqlite3
+          from pathlib import Path
+
+          db = sqlite3.connect(":memory:")
+          db.executescript("""
+          CREATE TABLE visitor_sessions (
+            session_id TEXT PRIMARY KEY,
+            first_seen TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            last_seen TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            last_visit_date TEXT
+          );
+          INSERT INTO visitor_sessions (session_id, last_visit_date)
+          VALUES ('legacy-a', '2026-12-28'), ('legacy-b', '2026-12-28');
+          """)
+          db.executescript(Path("migrations/0011_visitor_counter_opening_4655.sql").read_text(encoding="utf-8"))
+          db.executescript("""
+          INSERT INTO visitor_pageviews (request_id, visit_date, path, is_bot)
+          VALUES ('before-human', '2026-12-28', '/', 0),
+                 ('before-bot', '2026-12-28', '/robots-check', 1);
+          """)
+          before = db.execute(
+              "SELECT opening_total, new_pageviews FROM visitor_counter_state WHERE id=1"
+          ).fetchone()
+          if before != (4655, 2):
+              raise SystemExit(f"Unexpected pre-0012 state: {before}")
+
+          migration_0012 = Path("migrations/0012_visitor_counter_opening_4677.sql").read_text(encoding="utf-8-sig")
+          db.executescript(migration_0012)
+          after = db.execute(
+              "SELECT opening_total, new_pageviews FROM visitor_counter_state WHERE id=1"
+          ).fetchone()
+          rows = db.execute("SELECT COUNT(*) FROM visitor_pageviews").fetchone()[0]
+          if after != (4677, 2) or rows != 2:
+              raise SystemExit(f"0012 did not preserve state: state={after}, pageviews={rows}")
+
+          db.execute("""
+            INSERT INTO visitor_pageviews (request_id, visit_date, path, is_bot)
+            VALUES ('before-human', '2026-12-28', '/', 0)
+            ON CONFLICT(request_id) DO NOTHING
+          """)
+          duplicate_state = db.execute(
+              "SELECT opening_total, new_pageviews FROM visitor_counter_state WHERE id=1"
+          ).fetchone()
+          if duplicate_state != (4677, 2):
+              raise SystemExit(f"Duplicate request was counted: {duplicate_state}")
+
+          db.execute("""
+            INSERT INTO visitor_pageviews (request_id, visit_date, path, is_bot)
+            VALUES ('after-0012', '2026-12-28', '/new', 0)
+          """)
+          final_state = db.execute(
+              "SELECT opening_total, new_pageviews FROM visitor_counter_state WHERE id=1"
+          ).fetchone()
+          if final_state != (4677, 3):
+              raise SystemExit(f"Recreated trigger failed: {final_state}")
+          if db.execute("PRAGMA integrity_check").fetchone()[0] != "ok":
+              raise SystemExit("SQLite integrity_check failed")
+          if db.execute("PRAGMA foreign_key_check").fetchall():
+              raise SystemExit("SQLite foreign_key_check failed")
+          if not db.execute("""
+            SELECT 1 FROM sqlite_master
+            WHERE type='trigger' AND name='visitor_pageviews_count_insert'
+          """).fetchone():
+              raise SystemExit("Pageview trigger is missing after 0012")
+          print("PASS: 0011 -> 0012; opening_total=4677; existing pageviews preserved=2; duplicate ignored; trigger increments; integrity=ok")
+          db.close()
+          PY
+
       - name: Export isolated test D1 read-only
         shell: bash
         run: |
