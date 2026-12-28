@@ -93,43 +93,6 @@ const sameArticle = (article, canonical) =>
   (canonical.id === canonicalAzkarArticle.id &&
     normalizeTitle(article?.title).includes("اثر الاذكار في الاتزان النفسي"));
 
-async function ensureTable(db) {
-  await db.prepare(`CREATE TABLE IF NOT EXISTS articles (
-    id TEXT PRIMARY KEY, title TEXT NOT NULL, category TEXT NOT NULL,
-    date TEXT NOT NULL, excerpt TEXT NOT NULL DEFAULT '', content TEXT NOT NULL,
-    scheduled_at TEXT,
-    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-  )`).run();
-}
-async function ensureAuditTable(db) {
-  await db.prepare(`CREATE TABLE IF NOT EXISTS article_admin_audit (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    actor TEXT NOT NULL,
-    action TEXT NOT NULL,
-    article_id TEXT,
-    details TEXT NOT NULL DEFAULT '',
-    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-  )`).run();
-  await db.prepare("CREATE INDEX IF NOT EXISTS idx_article_admin_audit_created ON article_admin_audit(created_at DESC)").run();
-}
-async function ensureScheduleColumn(db) {
-  try {
-    await db.prepare("ALTER TABLE articles ADD COLUMN scheduled_at TEXT").run();
-  } catch (error) {
-    if (!/duplicate column name/i.test(String(error?.message || error))) throw error;
-  }
-}
-async function ensureArticleMetadataColumns(db) {
-  const columns = [["tags_json","TEXT NOT NULL DEFAULT '[]'"],["seo_title","TEXT"],["seo_description","TEXT"],["seo_keywords","TEXT"],["canonical_url","TEXT"],["og_image","TEXT"]];
-  for (const [name,definition] of columns) {
-    try { await db.prepare("ALTER TABLE articles ADD COLUMN " + name + " " + definition).run(); }
-    catch (error) { if (!/duplicate column name/i.test(String(error?.message || error))) throw error; }
-  }
-  const tagsJson = JSON.stringify(ENERGY_TAGS.map(tag => tag.slice(1)));
-  await db.prepare("UPDATE articles SET tags_json=CASE WHEN tags_json IS NULL OR tags_json='[]' OR tags_json='' THEN ?1 ELSE tags_json END,seo_title=COALESCE(NULLIF(seo_title,''),title),seo_description=COALESCE(NULLIF(seo_description,''),excerpt),seo_keywords=COALESCE(NULLIF(seo_keywords,''),?2) WHERE (title LIKE '%الطاقة الحيوية%' OR excerpt LIKE '%الطاقة الحيوية%' OR content LIKE '%الطاقة الحيوية%' OR title LIKE '%الفلسفات الشرقية%' OR content LIKE '%الفلسفات الشرقية%' OR title LIKE '%العلوم الزائفة%' OR content LIKE '%العلوم الزائفة%' OR title LIKE '%الريكي%' OR content LIKE '%الريكي%' OR title LIKE '%الشاكرات%' OR content LIKE '%الشاكرات%' OR title LIKE '%البرانا%' OR content LIKE '%البرانا%' OR title LIKE '%الطاقة الكونية%' OR content LIKE '%الطاقة الكونية%')").bind(tagsJson,ENERGY_TAGS.join(", ")).run();
-}
-
 export async function onRequest({request, env}) {
   const ownerSession = await readOwnerSession(request, env);
   const isAdmin = Boolean(ownerSession);
@@ -148,13 +111,11 @@ export async function onRequest({request, env}) {
     return json({error:"D1 binding DB is not configured."},500);
   }
   try {
-    // GET requests are strictly read-only: no DDL, migrations, audit writes, or row deletion.
-    // Prepare the schema only when an authenticated owner submits a write.
+    // GET requests are strictly read-only. POST performs only a read-only schema preflight before saving.
     if (request.method === "POST") {
-      await ensureTable(env.DB);
-      await ensureAuditTable(env.DB);
-      await ensureScheduleColumn(env.DB);
-      await ensureArticleMetadataColumns(env.DB);
+      // Read-only schema preflight: regular admin saves must not run DDL or bulk row updates.
+      await env.DB.prepare("SELECT id,title,category,date,excerpt,content,scheduled_at,tags_json,seo_title,seo_description,seo_keywords,canonical_url,og_image FROM articles LIMIT 0").all();
+      await env.DB.prepare("SELECT actor,action,article_id,details FROM article_admin_audit LIMIT 0").all();
     }
     if (request.method === "GET") {
       let allResults = [];
@@ -226,7 +187,22 @@ export async function onRequest({request, env}) {
       const a = body.article;
       if (!a || !validId(String(a.id||"")) || typeof a.title !== "string" || !a.title.trim() || a.title.length>240 || typeof a.content !== "string" || !a.content.trim() || a.content.length>200000 || !CATEGORIES.has(a.category) || typeof a.excerpt !== "string" || a.excerpt.length>2000 || typeof a.date !== "string" || a.date.length>80) return json({error:"Invalid article fields."},400);
       let metadata;
-      try { metadata = metadataForSave(a); } catch (error) { return json({error:error.message},400); }
+      try {
+        metadata = metadataForSave(a);
+        const existingMetadata = await env.DB.prepare(
+          "SELECT tags_json,seo_title,seo_description,seo_keywords,canonical_url,og_image FROM articles WHERE id=?1"
+        ).bind(String(a.id)).first();
+        if (existingMetadata) {
+          if (!Object.prototype.hasOwnProperty.call(a, "tags") && existingMetadata.tags_json) {
+            try { metadata.tags = JSON.parse(existingMetadata.tags_json); } catch (_) {}
+          }
+          if (!Object.prototype.hasOwnProperty.call(a, "seoTitle") && !Object.prototype.hasOwnProperty.call(a, "seo_title") && existingMetadata.seo_title != null) metadata.seoTitle = existingMetadata.seo_title;
+          if (!Object.prototype.hasOwnProperty.call(a, "seoDescription") && !Object.prototype.hasOwnProperty.call(a, "seo_description") && existingMetadata.seo_description != null) metadata.seoDescription = existingMetadata.seo_description;
+          if (!Object.prototype.hasOwnProperty.call(a, "seoKeywords") && !Object.prototype.hasOwnProperty.call(a, "seo_keywords") && existingMetadata.seo_keywords != null) metadata.seoKeywords = existingMetadata.seo_keywords;
+          if (!Object.prototype.hasOwnProperty.call(a, "canonicalUrl") && !Object.prototype.hasOwnProperty.call(a, "canonical_url") && existingMetadata.canonical_url != null) metadata.canonicalUrl = existingMetadata.canonical_url;
+          if (!Object.prototype.hasOwnProperty.call(a, "ogImage") && !Object.prototype.hasOwnProperty.call(a, "og_image") && existingMetadata.og_image != null) metadata.ogImage = existingMetadata.og_image;
+        }
+      } catch (error) { return json({error:error.message},400); }
       const scheduledAt = a.scheduledAt == null || a.scheduledAt === "" ? null : String(a.scheduledAt);
       if (scheduledAt !== null && (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:?\d{2})$/.test(scheduledAt) || Number.isNaN(Date.parse(scheduledAt)))) {
         return json({error:"Invalid scheduled publication date."},400);
