@@ -23,7 +23,7 @@ export async function onRequest(context) {
     .on("body", {
       element(element) {
         element.append(
-          '<script src="/assets/visitor-heartbeat.js?v=20261014-1" defer></script>',
+          '<script src="/assets/visitor-heartbeat.js?v=20261216-2" defer></script>',
           { html: true }
         );
       }
