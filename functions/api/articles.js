@@ -177,10 +177,23 @@ export async function onRequest({request, env}) {
       // Filter public output only after retaining the full row set for canonical matching.
       // Otherwise a future-dated canonical article could accidentally reappear via fallback.
       const now = Date.now();
-      const results = isAdmin || !hasScheduleColumn ? allResults : allResults.filter(article => {
-        if (!article.scheduled_at) return true;
-        const timestamp = Date.parse(article.scheduled_at);
-        return Number.isFinite(timestamp) && timestamp <= now;
+      let workflowStates = new Map();
+      let workflowAvailable = false;
+      try {
+        const workflowRows = await env.DB.prepare("SELECT article_id,state FROM article_workflow").all();
+        workflowAvailable = true;
+        workflowStates = new Map((workflowRows.results || []).map(row => [String(row.article_id), String(row.state)]));
+      } catch (workflowError) {
+        if (!/no such table:\s*article_workflow/i.test(String(workflowError?.message || workflowError))) throw workflowError;
+      }
+      const results = isAdmin ? allResults : allResults.filter(article => {
+        if (article.scheduled_at) {
+          const timestamp = Date.parse(article.scheduled_at);
+          if (!Number.isFinite(timestamp) || timestamp > now) return false;
+        }
+        if (!workflowAvailable) return true;
+        const state = workflowStates.get(String(article.id));
+        return state === "approved" || state === "published";
       });
       let articles = [...results].filter(article => !String(article.id || "").toLocaleLowerCase("en").includes("hijama") && !isHijamaArticle(article))
         .map(article => ({...article,...articleMetadata(article)}));
@@ -228,6 +241,8 @@ export async function onRequest({request, env}) {
       let metadata;
       try { metadata = metadataForSave(a); } catch (error) { return json({error:error.message},400); }
       const scheduledAt = a.scheduledAt == null || a.scheduledAt === "" ? null : String(a.scheduledAt);
+      try { await env.DB.prepare("SELECT article_id,state FROM article_workflow LIMIT 0").all(); }
+      catch (_) { return json({error:"منظومة المراجعة غير مفعّلة في هذه البيئة؛ لم يتم حفظ المقال.",code:"WORKFLOW_NOT_INSTALLED"},503); }
       if (scheduledAt !== null && (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:?\d{2})$/.test(scheduledAt) || Number.isNaN(Date.parse(scheduledAt)))) {
         return json({error:"Invalid scheduled publication date."},400);
       }
@@ -242,8 +257,10 @@ export async function onRequest({request, env}) {
           VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,CURRENT_TIMESTAMP)
           ON CONFLICT(id) DO UPDATE SET title=excluded.title,category=excluded.category,date=excluded.date,excerpt=excluded.excerpt,content=excluded.content,scheduled_at=excluded.scheduled_at,tags_json=excluded.tags_json,seo_title=excluded.seo_title,seo_description=excluded.seo_description,seo_keywords=excluded.seo_keywords,canonical_url=excluded.canonical_url,og_image=excluded.og_image,updated_at=CURRENT_TIMESTAMP`)
           .bind(String(a.id),a.title.trim(),a.category,a.date,a.excerpt,a.content,scheduledAt,JSON.stringify(metadata.tags),metadata.seoTitle,metadata.seoDescription,metadata.seoKeywords,metadata.canonicalUrl,metadata.ogImage),
+        env.DB.prepare("INSERT INTO article_workflow(article_id,state,requires_scientific_review,note) VALUES(?1,'pending_editorial_review',0,'article-save: awaiting editorial review') ON CONFLICT(article_id) DO UPDATE SET state='pending_editorial_review',version=article_workflow.version+1,approver=NULL,published_by=NULL,published_at=NULL,editorial_reviewer=NULL,scientific_reviewer=NULL,updated_at=CURRENT_TIMESTAMP")
+          .bind(String(a.id)),
         env.DB.prepare("INSERT INTO article_admin_audit(actor,action,article_id,details) VALUES(?1,?2,?3,?4)")
-          .bind(ownerSession.login,scheduledAt ? "schedule_or_update" : "publish_or_update",String(a.id),String(scheduledAt || "published").slice(0,500))
+          .bind(ownerSession.login,"save_pending_review",String(a.id),String(scheduledAt || "no-schedule").slice(0,500))
       ]);
       const saved = await env.DB.prepare("SELECT id,title,category,date,excerpt,content,scheduled_at,tags_json,seo_title,seo_description,seo_keywords,canonical_url,og_image FROM articles WHERE id=?1").bind(String(a.id)).first();
       if (!saved || saved.title !== a.title.trim() || saved.category !== a.category || saved.date !== a.date || saved.excerpt !== a.excerpt || saved.content !== a.content || (saved.scheduled_at || null) !== scheduledAt || saved.tags_json !== JSON.stringify(metadata.tags) || saved.seo_title !== metadata.seoTitle || saved.seo_description !== metadata.seoDescription || saved.seo_keywords !== metadata.seoKeywords || (saved.canonical_url || "") !== metadata.canonicalUrl || (saved.og_image || "") !== metadata.ogImage) {
@@ -269,8 +286,8 @@ export async function onRequest({request, env}) {
           return json({error:"توجد بيانات غير صالحة في دفعة المقالات؛ لم يُحفظ أي مقال."},400);
         }
         const publishImmediately = a.publishImmediately === true;
-        // Permanent policy: every article in a bulk batch may publish immediately.
-        // Immediate articles must not carry a scheduledAt value.
+        // Legacy immediate flags are retained for compatibility only; workflow keeps every batch item private until approval.
+        // Immediate items must not carry a scheduledAt value.
         const schedule = String(a.scheduledAt || "");
         if (publishImmediately) {
           if (schedule) return json({error:"المقال الفوري لا يحتاج موعدًا مجدولًا؛ لم يُحفظ أي مقال."},400);
@@ -289,15 +306,20 @@ export async function onRequest({request, env}) {
         const conflict = existingRows.find(row => String(row.id) === String(a.id) || normalizeTitle(row.title) === normalizeTitle(a.title));
         if (conflict) return json({error:"يوجد مقال محفوظ مسبقًا يتعارض مع «" + a.title + "». لم يُحفظ أي مقال من الدفعة؛ راجع المقالات الحالية أولًا.",duplicateId:conflict.id},409);
       }
+      try { await env.DB.prepare("SELECT article_id,state FROM article_workflow LIMIT 0").all(); }
+      catch (_) { return json({error:"منظومة المراجعة غير مفعّلة في هذه البيئة؛ لم يتم حفظ الدفعة.",code:"WORKFLOW_NOT_INSTALLED"},503); }
       const statements = activeIncoming.map(a => {
         const metadata = metadataForSave(a);
         return env.DB.prepare("INSERT INTO articles(id,title,category,date,excerpt,content,scheduled_at,tags_json,seo_title,seo_description,seo_keywords,canonical_url,og_image,updated_at) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,CURRENT_TIMESTAMP)")
           .bind(String(a.id),a.title.trim(),a.category,a.date,a.excerpt,a.content,a.publishImmediately === true ? null : String(a.scheduledAt),JSON.stringify(metadata.tags),metadata.seoTitle,metadata.seoDescription,metadata.seoKeywords,metadata.canonicalUrl,metadata.ogImage);
       });
+      const workflowStatements = activeIncoming.map(a => env.DB.prepare(
+        "INSERT INTO article_workflow(article_id,state,requires_scientific_review,note) VALUES(?1,'pending_editorial_review',0,'bulk-save: awaiting editorial review') ON CONFLICT(article_id) DO NOTHING"
+      ).bind(String(a.id)));
       const auditStatements = activeIncoming.map(a => env.DB.prepare(
         "INSERT INTO article_admin_audit(actor,action,article_id,details) VALUES(?1,?2,?3,?4)"
-      ).bind(ownerSession.login,a.publishImmediately === true ? "publish" : "schedule",String(a.id),String(a.scheduledAt || "immediate").slice(0,500)));
-      await env.DB.batch([...statements,...auditStatements]);
+      ).bind(ownerSession.login,"save_pending_review",String(a.id),String(a.scheduledAt || "no-schedule").slice(0,500)));
+      await env.DB.batch([...statements,...workflowStatements,...auditStatements]);
       const verification = await Promise.all(activeIncoming.map(a => env.DB.prepare("SELECT id,title,scheduled_at,content,tags_json,seo_title,seo_description,seo_keywords,canonical_url,og_image FROM articles WHERE id=?1").bind(String(a.id)).first()));
       if (verification.some((row,i) => {
         const metadata = metadataForSave(activeIncoming[i]);
@@ -315,14 +337,23 @@ export async function onRequest({request, env}) {
         skipped:0,
         skippedRetired:[],
         ids:activeIncoming.map(a=>a.id),
-        immediatePublished:activeIncoming[0]?.publishImmediately === true ? activeIncoming[0].id : null,
-        immediatePublishedIds:activeIncoming.filter(a=>a.publishImmediately === true).map(a=>a.id),
+        immediatePublished:null,
+        immediatePublishedIds:[],
+        pendingReviewIds:activeIncoming.map(a=>a.id),
         verified:true
       });
     }
     if (body.action === "delete") {
       if (!validId(String(body.id||""))) return json({error:"Invalid article id."},400);
       const targetArticle = await env.DB.prepare("SELECT id,title FROM articles WHERE id=?1").bind(String(body.id)).first();
+      if (targetArticle) {
+        const protectedRow = await env.DB.prepare(
+          "SELECT (SELECT COUNT(*) FROM library_article_classification WHERE article_id=?1) + (SELECT COUNT(*) FROM article_workflow WHERE article_id=?1) AS references_count"
+        ).bind(String(body.id)).first();
+        if (Number(protectedRow?.references_count || 0) > 0) {
+          return json({error:"هذا المقال مرتبط بسجل تصنيف أو مراجعة؛ لا يُسمح بحذفه نهائيًا. استخدم سحب المقال من النشر مع الاحتفاظ بسجل المراجعة.",code:"ARTICLE_HAS_GOVERNANCE_HISTORY"},409);
+        }
+      }
       await env.DB.batch([
         env.DB.prepare("DELETE FROM articles WHERE id=?1").bind(String(body.id)),
         env.DB.prepare("INSERT INTO article_admin_audit(actor,action,article_id,details) VALUES(?1,?2,?3,?4)")

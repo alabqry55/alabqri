@@ -810,29 +810,80 @@
           const date = new Date(value);
           return Number.isNaN(date.getTime()) ? String(value || "غير محدد") : date.toLocaleString("ar-EG", {timeZone:"Africa/Cairo"});
         };
+        let workflowItems = [];
+        async function refreshWorkflowQueue() {
+          const response = await fetch("/api/admin/article-workflow", {headers:{"Accept":"application/json"},credentials:"same-origin",cache:"no-store"});
+          const data = await response.json().catch(()=>({}));
+          if (!response.ok || !Array.isArray(data.items)) throw new Error(data.error || "تعذر تحميل قائمة المراجعة.");
+          workflowItems = data.items;
+          return workflowItems;
+        }
+        async function performWorkflowAction(article, action, toState) {
+          const button = action.currentTarget;
+          button.disabled = true;
+          try {
+            const response = await fetch("/api/admin/article-workflow", {
+              method:"POST", headers:{"Content-Type":"application/json","Accept":"application/json"},
+              credentials:"same-origin",
+              body:JSON.stringify(toState === "publish"
+                ? {action:"publish",articleId:article.article_id,scheduledAt:article.scheduled_at || null,expectedVersion:article.version}
+                : {action:"transition",articleId:article.article_id,toState,note:"قرار مالك المنصة من لوحة المراجعة.",expectedVersion:article.version}),
+              cache:"no-store"
+            });
+            const data = await response.json().catch(()=>({}));
+            if (!response.ok || !data.ok) throw new Error(data.error || "تعذر تنفيذ القرار.");
+            await refreshWorkflowQueue();
+            renderAdminWorkspace();
+            setAdminStatus("تم تسجيل القرار بنجاح: " + article.title + " — " + (data.state || toState));
+          } catch (error) {
+            setAdminStatus(error.message || "تعذر تنفيذ القرار.");
+          } finally { button.disabled = false; }
+        }
         function renderAdminWorkspace() {
           if (!adminMode || !adminAuthenticated) { adminWorkspace.hidden = true; return; }
           adminWorkspace.hidden = false;
           workspacePanel.replaceChildren();
           if (activeWorkspace === "review") {
-            const scheduled = articles.filter(article => article.scheduled_at && Date.parse(article.scheduled_at) > Date.now()).length;
-            const published = articles.length - scheduled;
             const stats = el("div", "abq-workspace-grid");
-            [[articles.length,"إجمالي المواد"],[published,"مواد منشورة أو مستحقة"],[scheduled,"مواد مجدولة مستقبلًا"]].forEach(([value,label]) => {
-              const item = el("div", "abq-workspace-stat");
-              item.append(el("strong","",String(value)),el("span","",label));
-              stats.appendChild(item);
+            const counts = ["draft","pending_editorial_review","needs_editorial_revision","pending_scientific_review","needs_scientific_revision","approved","published"];
+            counts.forEach(state => {
+              const value = workflowItems.filter(item => item.state === state).length;
+              const labels = {draft:"مسودات خاصة",pending_editorial_review:"بانتظار التحرير",needs_editorial_revision:"تعديلات تحريرية",pending_scientific_review:"بانتظار العلمي",needs_scientific_revision:"تعديلات علمية",approved:"معتمد",published:"منشور"};
+              const stat = el("div","abq-workspace-stat");
+              stat.append(el("strong","",String(value)),el("span","",labels[state]));
+              stats.appendChild(stat);
             });
-            workspacePanel.append(stats,el("p","abq-workspace-note","مركز مراجعة المحتوى يعرض حالة النشر المتاحة في النظام. لا توجد حاليًا حالة اعتماد تحريرية مستقلة؛ لذلك لن نعرض المسودات أو الموافقات كأنها حالات محفوظة."));
-            articles.forEach(article => {
+            const refreshButton = workspaceAction("تحديث قائمة المراجعة",async () => {
+              try { await refreshWorkflowQueue(); renderAdminWorkspace(); }
+              catch (error) { setAdminStatus(error.message); }
+            });
+            workspacePanel.append(stats,el("p","abq-workspace-note","النشر متوقف حتى اكتمال المراجعة والاعتماد. المقالات غير المصنفة أو غير المعتمدة لا تظهر للزوار."),refreshButton);
+            workflowItems.forEach(article => {
               const item = el("article","abq-workspace-item");
-              item.append(el("h4","",article.title),el("p","abq-article-meta",article.scheduled_at && Date.parse(article.scheduled_at)>Date.now() ? "مجدول للنشر • "+workspaceDate(article.scheduled_at) : "منشور / مستحق للعرض"));
-              item.append(el("p","",article.excerpt || "لا يوجد ملخص."));
+              const statusNames = {draft:"مسودة خاصة",pending_editorial_review:"بانتظار المراجعة التحريرية",needs_editorial_revision:"تحتاج تعديلات تحريرية",pending_scientific_review:"بانتظار المراجعة العلمية",needs_scientific_revision:"تحتاج تعديلات علمية",approved:"معتمد وجاهز للنشر",published:"منشور",withdrawn:"مسحوب"};
+              const section = (taxonomy?.sections || []).find(row => row.id === article.primary_section_id);
+              const type = (taxonomy?.contentTypes || []).find(row => row.id === article.content_type_id);
+              item.append(el("h4","",article.title),el("p","abq-article-meta",statusNames[article.state] || article.state));
+              item.append(el("p","",["القسم: "+(section?.name || "غير محدد"),"نوع المحتوى: "+(type?.name || "غير محدد"),article.requires_scientific_review ? "مراجعة علمية مطلوبة" : "لا تتطلب مراجعة علمية"].join(" • ")));
+              if (article.note) item.append(el("p","abq-workspace-note",article.note));
               const actions=el("div","abq-workspace-actions");
-              actions.append(workspaceAction("تحرير المادة",()=>startEditing(article),true),workspaceAction("فتح المعاينة",()=>{previewArticleId=String(article.id);activeWorkspace="preview";workspaceTabs.forEach((button,key)=>button.setAttribute("aria-pressed",String(key==="preview")));renderAdminWorkspace();}));
-              item.appendChild(actions);workspacePanel.appendChild(item);
+              const source=articles.find(row=>String(row.id)===String(article.article_id));
+              if (source) actions.appendChild(workspaceAction("تحرير المادة",()=>startEditing(source)));
+              if (article.state === "pending_editorial_review") {
+                actions.appendChild(workspaceAction(article.requires_scientific_review ? "إحالة للمراجعة العلمية" : "اعتماد تحريري",button=>performWorkflowAction(article,button,article.requires_scientific_review ? "pending_scientific_review" : "approved"),true));
+              } else if (article.state === "pending_scientific_review") {
+                actions.appendChild(workspaceAction("اعتماد بعد المراجعة العلمية",button=>performWorkflowAction(article,button,"approved"),true));
+              } else if (article.state === "needs_editorial_revision") {
+                actions.appendChild(workspaceAction("إعادة للمراجعة التحريرية",button=>performWorkflowAction(article,button,"pending_editorial_review"),true));
+              } else if (article.state === "needs_scientific_revision") {
+                actions.appendChild(workspaceAction("إعادة للمراجعة العلمية",button=>performWorkflowAction(article,button,"pending_scientific_review"),true));
+              } else if (article.state === "approved") {
+                actions.appendChild(workspaceAction(article.scheduled_at ? "تأكيد الجدولة بعد الاعتماد" : "نشر الآن بعد الاعتماد",button=>performWorkflowAction(article,button,"publish"),true));
+              }
+              if (actions.childNodes.length) item.appendChild(actions);
+              workspacePanel.appendChild(item);
             });
-            if (!articles.length) workspacePanel.appendChild(el("p","abq-articles-status","لا توجد مواد متاحة للمراجعة."));
+            if (!workflowItems.length) workspacePanel.appendChild(el("p","abq-articles-status","لا توجد مواد في قائمة دورة المراجعة."));
           } else if (activeWorkspace === "schedule") {
             const scheduled = articles.filter(article => article.scheduled_at && Date.parse(article.scheduled_at)>Date.now()).sort((a,b)=>Date.parse(a.scheduled_at)-Date.parse(b.scheduled_at));
             workspacePanel.append(el("p","abq-workspace-note","إدارة المواعيد تستخدم حقل الجدولة الموجود بالفعل. يمكنك فتح المادة وتعديل موعدها؛ ترك الموعد فارغًا يعني النشر الفوري وفق مسار الحفظ الحالي."));
@@ -945,6 +996,49 @@
         });
         editCategory.classList.add("abq-editor-control");
         editCategoryWrap.appendChild(editCategory);
+        const makeTaxonomySelect = (labelText, name, rows, placeholder) => {
+          const wrap = el("label", "abq-editor-field");
+          wrap.appendChild(el("span", "", labelText));
+          const select = el("select", "abq-editor-control");
+          select.name = name;
+          const first = el("option", "", placeholder);
+          first.value = "";
+          select.appendChild(first);
+          (rows || []).filter(item => item.active !== 0).forEach(item => {
+            const option = el("option", "", item.name || item.id);
+            option.value = item.id;
+            select.appendChild(option);
+          });
+          wrap.appendChild(select);
+          return { wrap, select };
+        };
+        const classificationSectionField = makeTaxonomySelect("معرّف القسم المعتمد", "primary_section_id", taxonomy?.sections || [], "اختر القسم");
+        const classificationSpecialtyField = makeTaxonomySelect("التخصص الفرعي (اختياري)", "primary_specialty_id", [], "دون تخصص فرعي");
+        const classificationTypeField = makeTaxonomySelect("نوع المحتوى", "content_type_id", taxonomy?.contentTypes || [], "اختر نوع المحتوى");
+        const scientificReviewWrap = el("label", "abq-editor-field");
+        const scientificReviewInput = el("input");
+        scientificReviewInput.type = "checkbox";
+        scientificReviewInput.name = "requiresScientificReview";
+        scientificReviewWrap.append(scientificReviewInput, el("span", "", "يتطلب مراجعة علمية متخصصة"));
+        classificationSectionField.select.addEventListener("change", () => {
+          const sectionId = classificationSectionField.select.value;
+          const specialties = (taxonomy?.specialties || []).filter(item => item.active !== 0 && String(item.primary_section_id) === String(sectionId));
+          classificationSpecialtyField.select.replaceChildren(el("option", "", "دون تخصص فرعي"));
+          classificationSpecialtyField.select.options[0].value = "";
+          specialties.forEach(item => {
+            const option = el("option", "", item.name || item.id);
+            option.value = item.id;
+            classificationSpecialtyField.select.appendChild(option);
+          });
+        });
+        const populateClassificationFields = article => {
+          const classification = classificationsByArticle.get(String(article?.id || "")) || article || {};
+          classificationSectionField.select.value = classification.primary_section_id || "";
+          classificationSectionField.select.dispatchEvent(new Event("change"));
+          classificationSpecialtyField.select.value = classification.primary_specialty_id || "";
+          classificationTypeField.select.value = classification.content_type_id || "";
+          scientificReviewInput.checked = article?.requires_scientific_review === 1 || article?.requires_scientific_review === true;
+        };
         const scheduleWrap = el("label");
         scheduleWrap.style.cssText = "display:block;margin:.7rem 0;font-weight:700";
         scheduleWrap.appendChild(el("span", "", "موعد النشر المجدول (بتوقيت جهازك / القاهرة)"));
@@ -958,6 +1052,11 @@
           el("p", "abq-editor-section-help", "حدد عنوانًا واضحًا واختر القسم الرئيسي الأنسب للمادة."),
           field("عنوان المقال أو البحث","title",""),
           editCategoryWrap,
+          el("h4", "abq-editor-section-title", "التصنيف العلمي المعتمد"),
+          classificationSectionField.wrap,
+          classificationSpecialtyField.wrap,
+          classificationTypeField.wrap,
+          scientificReviewWrap,
           el("h4", "abq-editor-section-title", "ثانيًا: بيانات النشر"),
           el("p", "abq-editor-section-help", "احتفظ بتاريخ المادة الأصلي، واستخدم موعد الجدولة فقط إذا أردت نشرها لاحقًا."),
           field("التاريخ الأصلي الظاهر للمقال (لا يتغير تلقائيًا)","date",""),
@@ -1024,6 +1123,7 @@
           editForm.elements.seoKeywords.value = article.seo_keywords || "";
           editForm.elements.canonicalUrl.value = article.canonical_url || permalinkForArticle(article);
           editForm.elements.ogImage.value = article.og_image || "";
+          populateClassificationFields(article);
           editForm.elements.title.required = true;
           editForm.elements.date.required = true;
           editForm.elements.scheduledAt.required = false;
@@ -1037,6 +1137,11 @@
           editForm.reset();
           editForm.elements.id.value = "article-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2,8);
           editCategory.value = "موضوعات معرفية";
+          populateClassificationFields({id: editForm.elements.id.value});
+          classificationSectionField.select.value = "";
+          classificationSpecialtyField.select.value = "";
+          classificationTypeField.select.value = "";
+          scientificReviewInput.checked = false;
           editTitle.textContent = "إضافة مقال أو بحث";
           editForm.elements.title.required = true;
           editForm.elements.date.required = true;
@@ -1056,6 +1161,7 @@
             const data = await response.json().catch(()=>({}));
             if (!response.ok || !Array.isArray(data.articles) || !data.admin) throw new Error(data.fallback ? "نسخة المعاينة لا تتصل بقاعدة D1 عبر binding باسم DB؛ لم يتم حفظ أو تغيير أي مقال." : (data.error || "تعذر تحميل المقالات المجدولة."));
             adminAuthenticated = true; articles = filterUniqueArticles(data.articles); adminMode = true;
+            await refreshWorkflowQueue();
             draftsPanel.hidden = false;
             addButton.hidden = false; logoutButton.hidden = false; adminWorkspace.hidden = false; render();
             setAdminStatus("تم التحقق من حساب GitHub المالك وتحميل المقالات المنشورة والمجدولة.");
@@ -1086,9 +1192,14 @@
             seoKeywords: editForm.elements.seoKeywords.value.trim(),
             canonicalUrl: editForm.elements.canonicalUrl.value.trim(),
             ogImage: editForm.elements.ogImage.value.trim(),
-            scheduledAt: editForm.elements.scheduledAt.value ? new Date(editForm.elements.scheduledAt.value).toISOString() : null
+            scheduledAt: editForm.elements.scheduledAt.value ? new Date(editForm.elements.scheduledAt.value).toISOString() : null,
+            primary_section_id: classificationSectionField.select.value,
+            primary_specialty_id: classificationSpecialtyField.select.value || null,
+            content_type_id: classificationTypeField.select.value,
+            requires_scientific_review: scientificReviewInput.checked
           };
           let saveResponseStatus = 0;
+          let classificationSaved = false;
           try {
             const response = await fetch("/api/articles", {
               method:"POST",
@@ -1104,7 +1215,27 @@
               if (response.status === 409) throw new Error(result.error || "هذا العنوان موجود بالفعل؛ لم يتم إنشاء نسخة مكررة.");
               const detail = result.error || ("فشل الحفظ (HTTP "+response.status+").");              throw new Error(result.requestId ? detail + " رقم التتبع: " + result.requestId : detail);
             }
-            editorStatus.textContent = "تم تأكيد الحفظ السحابي. جارٍ إعادة تحميل القائمة من قاعدة البيانات...";
+            const classificationResponse = await fetch("/api/admin/article-workflow", {
+              method:"POST",
+              headers:{"Content-Type":"application/json","Accept":"application/json"},
+              credentials:"same-origin",
+              body:JSON.stringify({
+                action:"classify",
+                articleId:article.id,
+                sectionId:article.primary_section_id,
+                specialtyId:article.primary_specialty_id,
+                contentTypeId:article.content_type_id,
+                requiresScientificReview:article.requires_scientific_review,
+                note:"تم الحفظ من محرر المكتبة؛ بانتظار المراجعة التحريرية."
+              }),
+              cache:"no-store"
+            });
+            const classificationResult = await classificationResponse.json().catch(()=>({}));
+            if (!classificationResponse.ok || !classificationResult.ok) {
+              throw new Error("تم حفظ المقال كمسودة خاصة، لكن لم يكتمل التصنيف: " + (classificationResult.error || "تحقق من اختيار القسم ونوع المحتوى."));
+            }
+            classificationSaved = true;
+            editorStatus.textContent = "تم حفظ المقال وتصنيفه؛ وهو الآن بانتظار المراجعة والاعتماد، ولن يظهر للعامة.";
             const refreshed = await fetch("/api/articles", {headers:{"Accept":"application/json"},credentials:"same-origin",cache:"no-store"});
             const refreshedData = await refreshed.json().catch(()=>({}));
             if (!refreshed.ok || !refreshedData.admin || !Array.isArray(refreshedData.articles)) {
@@ -1113,7 +1244,7 @@
             articles = filterUniqueArticles(refreshedData.articles);
             editForm.hidden = true;
             render();
-            editorStatus.textContent = creatingArticle ? (article.scheduledAt ? "تم حفظ المقال وجدولة نشره سحابيًا." : "تم حفظ المقال الجديد ونشره فورًا، مع تأكيد الحفظ في قاعدة البيانات.") : "تم حفظ المقال وتأكيد بياناته السحابية.";
+            editorStatus.textContent = "تم حفظ المقال وتصنيفه والتحقق منه. الحالة الحالية: بانتظار المراجعة التحريرية؛ لا يوجد نشر تلقائي.";
           } catch (error) {
             // A failed response does not prove that D1 rejected the write. Read the row back
             // before reporting failure, so a committed save is not needlessly submitted again.
@@ -1136,7 +1267,7 @@
                     saved.content === article.content &&
                     (saved.scheduled_at || null) === (article.scheduledAt || null)
                   );
-                if (confirmed) {
+                if (confirmed && classificationSaved) {
                   articles = filterUniqueArticles(checkData.articles);
                   editForm.hidden = true;
                   render();
@@ -1259,7 +1390,11 @@
             seoKeywords: editForm.elements.seoKeywords.value.trim(),
             canonicalUrl: editForm.elements.canonicalUrl.value.trim(),
             ogImage: editForm.elements.ogImage.value.trim(),
-            scheduledAt: editForm.elements.scheduledAt.value ? new Date(editForm.elements.scheduledAt.value).toISOString() : null
+            scheduledAt: editForm.elements.scheduledAt.value ? new Date(editForm.elements.scheduledAt.value).toISOString() : null,
+            primary_section_id: classificationSectionField.select.value,
+            primary_specialty_id: classificationSpecialtyField.select.value || null,
+            content_type_id: classificationTypeField.select.value,
+            requires_scientific_review: scientificReviewInput.checked
           };
           draftButton.disabled = true;
           draftButton.textContent = "جارٍ حفظ المسودة...";
