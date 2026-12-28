@@ -25,7 +25,10 @@ export async function onRequest(context) {
   }
 
   const db = context.env.DB;
-  if (!db) return response;
+  if (!db) {
+    console.error("[visitor-counter] D1 binding is unavailable; refusing to serve an uncounted HTML response");
+    return accountingUnavailableResponse();
+  }
 
   const visitDate = new Intl.DateTimeFormat("en-CA", {
     timeZone: "Africa/Cairo",
@@ -49,23 +52,19 @@ export async function onRequest(context) {
 
   const pageview = { requestId, visitDate, path: url.pathname, isBot, browserId };
 
-  const accountingTask = persistPageviewWithRetry(db, pageview).catch(error => {
+  try {
+    // Persist before returning a successful HTML response. waitUntil is not
+    // durable, so background accounting could silently lose a visit when the
+    // isolate is terminated. Retries retain the same requestId for idempotency.
+    await persistPageviewWithRetry(db, pageview);
+  } catch (error) {
     console.error("[visitor-counter] D1 pageview persistence exhausted retries", {
       requestId,
       path: url.pathname,
       attempts: RETRY_DELAYS_MS.length,
       error: error instanceof Error ? error.message : String(error)
     });
-  });
-
-  // Pages Functions supplies waitUntil on the execution context. It allows
-  // bounded background work after the response is returned, but is not a
-  // durable queue. If unavailable (e.g. a simple local harness), await the
-  // same bounded task so errors remain observable to the caller/test.
-  if (typeof context.waitUntil === "function") {
-    context.waitUntil(accountingTask);
-  } else {
-    await accountingTask;
+    return accountingUnavailableResponse();
   }
 
   let output = response;
@@ -145,4 +144,15 @@ function readCookie(header, name) {
     }
   }
   return null;
+}
+
+function accountingUnavailableResponse() {
+  return new Response("Visitor accounting is temporarily unavailable. Please retry.", {
+    status: 503,
+    headers: {
+      "Content-Type": "text/plain; charset=utf-8",
+      "Cache-Control": "no-store",
+      "Retry-After": "1"
+    }
+  });
 }
