@@ -144,7 +144,7 @@ test("middleware ignores non-HTML, non-GET, and unsuccessful responses", async (
   assert.equal(db.state.new_pageviews, 0);
 });
 
-test("middleware retries a transient D1 failure in waitUntil and counts the request once", async () => {
+test("middleware waits for transient D1 retries before serving counted HTML", async () => {
   const db = new MockD1();
   db.failBatchCount = 1;
   const oldRewriter = globalThis.HTMLRewriter;
@@ -153,9 +153,7 @@ test("middleware retries a transient D1 failure in waitUntil and counts the requ
     const context = makeContext(db, { ray: "ray-retry-success-1", defer: true });
     const response = await middleware(context);
     assert.equal(response.status, 200);
-    assert.equal(context.pending.length, 1);
-    assert.equal(db.state.new_pageviews, 0, "background persistence has not completed yet");
-    await Promise.all(context.pending);
+    assert.equal(context.pending.length, 0, "accounting must not be delegated to waitUntil");
     assert.equal(db.batchAttempts, 2);
     assert.equal(db.state.new_pageviews, 1);
     assert.equal(db.pageviews.size, 1);
@@ -165,7 +163,7 @@ test("middleware retries a transient D1 failure in waitUntil and counts the requ
   }
 });
 
-test("middleware keeps the page available and logs once after all D1 retries fail", async () => {
+test("middleware refuses a successful HTML response after all D1 retries fail", async () => {
   const db = new MockD1();
   db.failBatch = true;
   const oldRewriter = globalThis.HTMLRewriter;
@@ -176,8 +174,10 @@ test("middleware keeps the page available and logs once after all D1 retries fai
   try {
     const context = makeContext(db, { ray: "ray-retry-exhausted-1", defer: true });
     const response = await middleware(context);
-    assert.equal(response.status, 200);
-    await Promise.all(context.pending);
+    assert.equal(response.status, 503);
+    assert.equal(response.headers.get("cache-control"), "no-store");
+    assert.equal(response.headers.get("retry-after"), "1");
+    assert.equal(context.pending.length, 0);
     assert.equal(db.batchAttempts, 4);
     assert.equal(db.state.new_pageviews, 0);
     assert.equal(logged.length, 1);
@@ -187,6 +187,16 @@ test("middleware keeps the page available and logs once after all D1 retries fai
     if (oldRewriter === undefined) delete globalThis.HTMLRewriter;
     else globalThis.HTMLRewriter = oldRewriter;
   }
+});
+
+test("middleware refuses to serve uncounted HTML when the D1 binding is missing", async () => {
+  const context = {
+    request: new Request("https://alabqri.example/", { headers: { "user-agent": "Mozilla/5.0" } }),
+    env: {},
+    next: async () => new Response("page", { status: 200, headers: { "content-type": "text/html" } })
+  };
+  const response = await middleware(context);
+  assert.equal(response.status, 503);
 });
 
 test("read-only API returns opening balance plus pageviews and today's all-request count", async () => {
