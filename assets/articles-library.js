@@ -147,6 +147,22 @@
     .abq-articles-library .abq-editor-status {
       border: 2px solid #2563eb !important;
     }
+    .abq-public-library-shell{direction:rtl;width:100%;margin:1.25rem 0 1.5rem;overflow:hidden;border:1px solid #d8e3f2;border-radius:22px;background:#fff;box-shadow:0 12px 34px rgba(15,35,70,.09);font-family:inherit}
+    .abq-public-library-hero{display:flex;align-items:center;justify-content:space-between;gap:1.25rem;padding:clamp(1.25rem,3vw,2.4rem);color:#fff;background:linear-gradient(125deg,#071b3b 0%,#123d73 58%,#1e5b91 100%);border-bottom:4px solid #c49a42}
+    .abq-public-library-copy{min-width:0}
+    .abq-public-library-kicker{margin-bottom:.55rem;color:#e8c978;font-size:.78rem;font-weight:800;letter-spacing:.12em}
+    .abq-public-library-hero h2{margin:0;color:#fff;font-size:clamp(1.45rem,3vw,2.2rem);line-height:1.5}
+    .abq-public-library-hero p{max-width:850px;margin:.55rem 0 0;color:#e8eef8;font-size:1rem;line-height:1.9}
+    .abq-public-library-mark{display:grid;place-items:center;flex:0 0 76px;width:76px;height:76px;border:2px solid #d7b45e;border-radius:50%;color:#f3d88e;font-size:2.7rem;background:rgba(255,255,255,.07)}
+    .abq-public-library-nav{display:flex;gap:.7rem;flex-wrap:wrap;padding:1rem 1.15rem;background:#f6f8fc;border-bottom:1px solid #e1e8f2}
+    .abq-public-library-nav button{flex:1 1 220px;min-height:52px;padding:.75rem 1rem;border:1px solid #cbd8e9;border-radius:13px;background:#fff;color:#12345b;font:inherit;font-weight:800;cursor:pointer;transition:background .15s,border-color .15s,transform .15s}
+    .abq-public-library-nav button:hover{border-color:#c49a42;transform:translateY(-1px)}
+    .abq-public-library-nav button[aria-pressed="true"]{border-color:#c49a42;background:#102e55;color:#fff;box-shadow:0 4px 12px rgba(16,46,85,.16)}
+    .abq-public-books-panel{padding:clamp(1.1rem,3vw,2rem);background:linear-gradient(135deg,#fff,#f8fafc);color:#183653;line-height:1.9}
+    .abq-public-books-panel[hidden],.abq-articles-library[hidden]{display:none!important}
+    .abq-public-books-panel h3{margin:0 0 .5rem;color:#12345b;font-size:1.25rem}
+    .abq-public-books-panel p{margin:0;padding:1rem;border-right:4px solid #c49a42;border-radius:10px;background:#f4f7fb}
+    @media(max-width:560px){.abq-public-library-hero{align-items:flex-start}.abq-public-library-mark{flex-basis:52px;width:52px;height:52px;font-size:1.9rem}.abq-public-library-nav{padding:.75rem}.abq-public-library-nav button{flex-basis:100%}}
   `;
   function renameLibraryNavigationTab() {
     const targetSelectors = [
