@@ -1,36 +1,32 @@
 /**
- * ALABQRI visitor presence heartbeat.
- * Refreshes last_seen while the homepage remains visible.
- * The API keeps the five-minute active window and existing visitor totals.
+ * Refresh live presence without creating a visit.
+ * Pageviews are counted only by the HTML request middleware.
  */
 (() => {
   "use strict";
 
-  const endpoint = "/api/visitors";
-  let requestInProgress = false;
+  const endpoint = "/api/visitors/heartbeat";
+  let inFlight = false;
 
   async function refreshPresence() {
-    if (requestInProgress || document.visibilityState !== "visible") return;
-
-    requestInProgress = true;
+    if (inFlight || document.visibilityState !== "visible") return;
+    inFlight = true;
     try {
       await fetch(endpoint, {
-        method: "GET",
+        method: "POST",
         credentials: "same-origin",
         cache: "no-store",
-        headers: { Accept: "application/json" }
+        headers: { "Content-Type": "application/json" },
+        body: "{}"
       });
     } catch (_) {
-      // A temporary network failure is harmless; the next heartbeat retries.
+      // The next heartbeat retries; the page remains available.
     } finally {
-      requestInProgress = false;
+      inFlight = false;
     }
   }
 
-  // Keep presence fresh every minute while the homepage is visible.
   window.setInterval(refreshPresence, 60_000);
-
-  // Resume presence promptly when the visitor returns to this tab.
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible") refreshPresence();
   });

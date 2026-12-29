@@ -1,0 +1,169 @@
+name: ALABQRI visitor counter isolated migration preflight
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - ops/visitor-counter-rebuild-4677
+
+permissions:
+  contents: read
+
+concurrency:
+  group: alabqri-visitor-counter-isolated-preflight
+  cancel-in-progress: false
+
+jobs:
+  verify-identities-and-exports:
+    name: Verify D1 identities and isolated migration chain
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_D1_READONLY_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      ALABQRI_VISITOR_TEST_D1_ID: 2e6d9767-45cb-49a9-ac72-a3e3186f6782
+      ALABQRI_PRODUCTION_D1_ID: ec89342f-1553-48e8-969e-07dc0b86b2a7
+      ALABQRI_PREVIEW_D1_ID: 2ca83444-b79b-4b71-89a6-4dc9d16cf23e
+      ALABQRI_TEST_D1_NAME: alabqri-post-0011-restore-20261219
+      ALABQRI_PRODUCTION_D1_NAME: alabqri-db
+    steps:
+      - name: Check out exact dispatched commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Validate credentials and reject protected target IDs
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$CLOUDFLARE_API_TOKEN" || { echo "::error::Missing CLOUDFLARE_D1_READONLY_TOKEN"; exit 1; }
+          test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "::error::Missing CLOUDFLARE_ACCOUNT_ID"; exit 1; }
+          test -n "$ALABQRI_VISITOR_TEST_D1_ID" || { echo "::error::Missing ALABQRI_VISITOR_TEST_D1_ID repository variable"; exit 1; }
+          test "$ALABQRI_VISITOR_TEST_D1_ID" = "2e6d9767-45cb-49a9-ac72-a3e3186f6782" || { echo "::error::Unexpected isolated test D1 ID"; exit 1; }
+          test "$ALABQRI_VISITOR_TEST_D1_ID" != "$ALABQRI_PRODUCTION_D1_ID" || { echo "::error::Refusing Production D1 as test target"; exit 1; }
+          test "$ALABQRI_VISITOR_TEST_D1_ID" != "$ALABQRI_PREVIEW_D1_ID" || { echo "::error::Refusing Preview D1 as test target"; exit 1; }
+
+      - name: Verify database UUIDs and names through Cloudflare metadata API
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/d1/database" \
+            -o d1-database-metadata.json
+          jq -e --arg id "$ALABQRI_PRODUCTION_D1_ID" --arg name "$ALABQRI_PRODUCTION_D1_NAME" \
+            '[.result[] | select(.uuid == $id and .name == $name)] | length == 1' d1-database-metadata.json >/dev/null
+          jq -e --arg id "$ALABQRI_VISITOR_TEST_D1_ID" --arg name "$ALABQRI_TEST_D1_NAME" \
+            '[.result[] | select(.uuid == $id and .name == $name)] | length == 1' d1-database-metadata.json >/dev/null
+          jq -e --arg id "$ALABQRI_PREVIEW_D1_ID" \
+            '[.result[] | select(.uuid == $id)] | length == 1' d1-database-metadata.json >/dev/null
+          echo "Production, Preview, and isolated test UUID/name identities verified."
+
+      - name: Verify migration file and checksum
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s migrations/0011_visitor_counter_opening_4655.sql
+          test -s migrations/0012_visitor_counter_opening_4677.sql
+          sha256sum migrations/0011_visitor_counter_opening_4655.sql migrations/0012_visitor_counter_opening_4677.sql | tee migrations.sha256
+
+      - name: Test migrations 0011 and 0012 in isolated in-memory SQLite
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import sqlite3
+          from pathlib import Path
+
+          db = sqlite3.connect(":memory:")
+          db.executescript("""
+          CREATE TABLE visitor_sessions (
+            session_id TEXT PRIMARY KEY,
+            first_seen TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            last_seen TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            last_visit_date TEXT
+          );
+          INSERT INTO visitor_sessions (session_id, last_visit_date)
+          VALUES ('legacy-a', '2026-12-28'), ('legacy-b', '2026-12-28');
+          """)
+          db.executescript(Path("migrations/0011_visitor_counter_opening_4655.sql").read_text(encoding="utf-8"))
+          db.executescript("""
+          INSERT INTO visitor_pageviews (request_id, visit_date, path, is_bot)
+          VALUES ('before-human', '2026-12-28', '/', 0),
+                 ('before-bot', '2026-12-28', '/robots-check', 1);
+          """)
+          before = db.execute(
+              "SELECT opening_total, new_pageviews FROM visitor_counter_state WHERE id=1"
+          ).fetchone()
+          if before != (4655, 2):
+              raise SystemExit(f"Unexpected pre-0012 state: {before}")
+
+          migration_0012 = Path("migrations/0012_visitor_counter_opening_4677.sql").read_text(encoding="utf-8-sig")
+          db.executescript(migration_0012)
+          after = db.execute(
+              "SELECT opening_total, new_pageviews FROM visitor_counter_state WHERE id=1"
+          ).fetchone()
+          rows = db.execute("SELECT COUNT(*) FROM visitor_pageviews").fetchone()[0]
+          if after != (4677, 2) or rows != 2:
+              raise SystemExit(f"0012 did not preserve state: state={after}, pageviews={rows}")
+
+          db.execute("""
+            INSERT INTO visitor_pageviews (request_id, visit_date, path, is_bot)
+            VALUES ('before-human', '2026-12-28', '/', 0)
+            ON CONFLICT(request_id) DO NOTHING
+          """)
+          duplicate_state = db.execute(
+              "SELECT opening_total, new_pageviews FROM visitor_counter_state WHERE id=1"
+          ).fetchone()
+          if duplicate_state != (4677, 2):
+              raise SystemExit(f"Duplicate request was counted: {duplicate_state}")
+
+          db.execute("""
+            INSERT INTO visitor_pageviews (request_id, visit_date, path, is_bot)
+            VALUES ('after-0012', '2026-12-28', '/new', 0)
+          """)
+          final_state = db.execute(
+              "SELECT opening_total, new_pageviews FROM visitor_counter_state WHERE id=1"
+          ).fetchone()
+          if final_state != (4677, 3):
+              raise SystemExit(f"Recreated trigger failed: {final_state}")
+          if db.execute("PRAGMA integrity_check").fetchone()[0] != "ok":
+              raise SystemExit("SQLite integrity_check failed")
+          if db.execute("PRAGMA foreign_key_check").fetchall():
+              raise SystemExit("SQLite foreign_key_check failed")
+          if not db.execute("""
+            SELECT 1 FROM sqlite_master
+            WHERE type='trigger' AND name='visitor_pageviews_count_insert'
+          """).fetchone():
+              raise SystemExit("Pageview trigger is missing after 0012")
+          print("PASS: 0011 -> 0012; opening_total=4677; existing pageviews preserved=2; duplicate ignored; trigger increments; integrity=ok")
+          db.close()
+          PY
+
+      - name: Publish identity and migration-test evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: alabqri-visitor-counter-isolated-preflight-${{ github.run_id }}
+          if-no-files-found: error
+          retention-days: 14
+          path: |
+            d1-database-metadata.json
+            migrations.sha256
+
+      - name: Explain safety boundary
+        if: always()
+        run: |
+          {
+            echo "## Isolated migration preflight"
+            echo "- Verified Production, Preview, and isolated test database identities through Cloudflare metadata."
+            echo "- Checked Production and Preview identities through metadata only."
+            echo "- No remote D1 SQL queries or exports were performed by this workflow."
+            echo "- Ran Migration 0011 -> 0012 in in-memory SQLite; verified opening_total=4677, preservation, duplicate handling, trigger behavior, and integrity."
+            echo "- No D1 writes, imports, restores, migrations, schema changes, merges, or deployments were performed."
+            echo "- Remote backup/export and restore evidence must be reviewed separately; this workflow does not claim to prove a remote restore."
+          } >> "$GITHUB_STEP_SUMMARY"
