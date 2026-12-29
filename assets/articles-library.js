@@ -1363,22 +1363,14 @@
         render();
       })
       .catch(() => {
-        showStatus("تعذر تحميل قائمة المقالات من الخدمة الآن. لم يتم حذف أي بيانات أو إجراء أي تعديل عليها.");
-        const fallbackPanel = el("section", "abq-admin-login");
-        fallbackPanel.setAttribute("aria-labelledby", "abq-library-fallback-title");
-        fallbackPanel.appendChild(el("div", "abq-admin-login-icon", "🔐"));
-        const fallbackTitle = el("h3", "", "تفعيل أدوات الإدارة");
-        fallbackTitle.id = "abq-library-fallback-title";
-        fallbackPanel.appendChild(fallbackTitle);
-        fallbackPanel.appendChild(el("p", "", "يمكنك المتابعة عبر GitHub للتحقق من حساب المالك. إذا استمر تعذر تحميل المكتبة، فتحقق من اتصال خدمة المقالات قبل إجراء أي تعديل."));
-        const fallbackStatus = el("p", "abq-admin-login-status", "حالة المكتبة: لم يكتمل التحميل؛ لم يتم حفظ أو حذف أي مادة.");
-        fallbackStatus.setAttribute("role", "status");
-        const fallbackAdminButton = el("button", "abq-admin-button abq-admin-button-primary", "المتابعة باستخدام GitHub");
-        fallbackAdminButton.type = "button";
-        fallbackAdminButton.addEventListener("click", () => { window.location.assign("/api/admin/github/login"); });
-        const fallbackActions = el("div", "abq-admin-login-actions");
-        fallbackActions.appendChild(fallbackAdminButton);
-        fallbackPanel.append(fallbackStatus, fallbackActions);
+        showStatus("تعذر تحميل المقالات من خدمة المكتبة العامة. لم يتم تعديل أي مقال أو حذف أي بيانات. تحقق من اتصال الخدمة ثم أعد المحاولة.");
+        const fallbackPanel = el("section", "abq-articles-status");
+        fallbackPanel.setAttribute("role", "alert");
+        fallbackPanel.appendChild(el("p", "", "هذه مشكلة في تحميل المحتوى العام، ولا تتطلب تسجيل الدخول إلى GitHub. أدوات الإدارة منفصلة عن عرض المقالات للزوار."));
+        const retryButton = el("button", "abq-admin-button abq-admin-button-primary", "إعادة محاولة تحميل المقالات");
+        retryButton.type = "button";
+        retryButton.addEventListener("click", () => { window.location.reload(); });
+        fallbackPanel.appendChild(retryButton);
         root.appendChild(fallbackPanel);
       });
   }
