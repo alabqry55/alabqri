@@ -812,7 +812,7 @@
         if (initiallyAdmin) { adminMode = true; adminButton.textContent = "وضع الإدارة مفعّل"; }
         adminBar.style.gridTemplateColumns = "1fr";
         adminBar.append(adminButton, addButton, logoutButton);
-        root.insertBefore(adminBar, tools);
+        root.appendChild(adminBar);
 
         // Keep the activation control beside the existing article-admin entry point.
         const adminTriggerPair = document.createElement("div");
