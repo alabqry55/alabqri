@@ -145,6 +145,13 @@ jobs:
           db.close()
           PY
 
+      - name: Rehearse feedback schema repair in isolated SQLite
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 tests/security/feedback-schema-migration.py
+          sha256sum migrations/0013_feedback_comments_schema_repair.sql | tee feedback-migration.sha256
+
       - name: Publish identity and migration-test evidence
         uses: actions/upload-artifact@v4
         with:
@@ -154,6 +161,7 @@ jobs:
           path: |
             d1-database-metadata.json
             migrations.sha256
+            feedback-migration.sha256
 
       - name: Explain safety boundary
         if: always()
