@@ -34,3 +34,11 @@ jobs:
 
       - name: Run security and regression tests
         run: npm run test:security
+
+      - name: Set up Python for offline SQLite migration rehearsal
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+
+      - name: Rehearse feedback schema migration without remote database access
+        run: python tests/security/feedback-schema-migration.py
