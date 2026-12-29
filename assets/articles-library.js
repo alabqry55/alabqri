@@ -1362,8 +1362,10 @@
         // All article-list search controls have been removed.
         render();
       })
-      .catch(() => {
-        showStatus("تعذر تحميل المقالات من خدمة المكتبة العامة. لم يتم تعديل أي مقال أو حذف أي بيانات. تحقق من اتصال الخدمة ثم أعد المحاولة.");
+      .catch(error => {
+        console.error("ALABQRI_PUBLIC_LIBRARY_RENDER_ERROR", error);
+        showStatus("تعذر عرض مكتبة المقالات: " + (error?.message || "خطأ غير محدد") + ". بيانات المقالات لم تُعدّل ولم تُحذف.");
+        console.error("ALABQRI_PUBLIC_LIBRARY_RENDER_DIAGNOSTIC", { message: String(error?.message || error || "Unknown error"), stack: String(error?.stack || "") });
         const fallbackPanel = el("section", "abq-articles-status");
         fallbackPanel.setAttribute("role", "alert");
         fallbackPanel.appendChild(el("p", "", "هذه مشكلة في تحميل المحتوى العام، ولا تتطلب تسجيل الدخول إلى GitHub. أدوات الإدارة منفصلة عن عرض المقالات للزوار."));
