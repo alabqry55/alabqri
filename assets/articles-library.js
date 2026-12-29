@@ -359,8 +359,6 @@
     libraryShell.append(publicHero, publicNav, publicBooksPanel);
     const root = document.createElement("div");
     root.className = "abq-articles-library";
-    const root = document.createElement("div");
-    root.className = "abq-articles-library";
     root.setAttribute("aria-live", "polite");
 
     // Remove legacy duplicate cards by title, not by relying on a particular
