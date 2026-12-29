@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - ops/visitor-counter-rebuild-4677
+      - ops/preview-feedback-schema-repair-20261229
 
 permissions:
   contents: read
