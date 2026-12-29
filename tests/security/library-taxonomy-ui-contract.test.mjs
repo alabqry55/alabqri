@@ -99,8 +99,10 @@ test("category filter preserves the all-sections option and displays all ten ico
 test("article editor gives structured guidance and fallback keeps the owner sign-in path clear", () => {
   assert.ok(ui.includes("abq-editor-intro"));
   assert.ok(ui.includes("abq-editor-section-help"));
-  assert.ok(ui.includes("abq-library-fallback-title"));
-  assert.ok(ui.includes("حالة المكتبة: لم يكتمل التحميل"));
-  assert.ok(ui.includes("المتابعة باستخدام GitHub"));
-  assert.ok(ui.includes('window.location.assign("/api/admin/github/login")'));
+  assert.ok(ui.includes('el("section", "abq-articles-status")'));
+  assert.ok(ui.includes("تعذر عرض مكتبة المقالات:"));
+  assert.ok(ui.includes("إعادة محاولة تحميل المقالات"));
+  assert.ok(ui.includes("هذه مشكلة في تحميل المحتوى العام"));
+  assert.equal(ui.includes("abq-library-fallback-title"), false);
+  assert.equal(ui.includes("المتابعة باستخدام GitHub"), false);
 });
