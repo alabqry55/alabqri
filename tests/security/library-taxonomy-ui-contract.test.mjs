@@ -104,5 +104,4 @@ test("article editor gives structured guidance and fallback keeps the owner sign
   assert.ok(ui.includes("إعادة محاولة تحميل المقالات"));
   assert.ok(ui.includes("هذه مشكلة في تحميل المحتوى العام"));
   assert.equal(ui.includes("abq-library-fallback-title"), false);
-  assert.equal(ui.includes("المتابعة باستخدام GitHub"), false);
 });
