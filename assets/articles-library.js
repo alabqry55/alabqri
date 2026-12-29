@@ -60,8 +60,9 @@
     .abq-library-section:disabled{cursor:default;opacity:.68}
     .abq-library-section strong{font-size:1rem;line-height:1.7}
     .abq-library-section small{color:#64748b;line-height:1.6}
-    .abq-articles-tools{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:.65rem;margin:1rem 0}
-    .abq-articles-tools input,.abq-articles-tools select{box-sizing:border-box;width:100%;min-width:0;padding:.75rem .85rem;border:1px solid #cbd5e1;border-radius:12px;background:#fff;color:#172033;font:inherit}
+    .abq-filter-frame{width:100%;box-sizing:border-box;margin:1rem 0;padding:14px;border:2px solid #2563eb;border-radius:18px;background:#fff}
+    .abq-articles-tools{display:grid;grid-template-columns:minmax(240px,1.5fr) repeat(3,minmax(170px,1fr));gap:.65rem;margin:0;direction:rtl;align-items:stretch}
+    .abq-articles-tools input,.abq-articles-tools select{box-sizing:border-box;width:100%;min-width:0;min-height:52px;padding:.75rem .85rem;border:2px solid #2563eb;border-radius:12px;background:#fff;color:#172033;font:inherit}
     .abq-articles-status{padding:1rem;border:1px solid #dbe3ee;border-radius:14px;background:#f8fafc;color:#334155;line-height:1.8}
     .abq-articles-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:1rem}
     .abq-article-card{min-width:0;padding:1rem;border:1px solid #d6e0ec;border-radius:16px;background:#fff;box-shadow:0 3px 12px #0f172a0a;color:#172033}
@@ -114,7 +115,8 @@
     .abq-workspace-note{padding:.75rem;border-right:3px solid #b88a2b;background:#fbfaf5;border-radius:8px;line-height:1.85}
     .abq-workspace-preview{padding:1rem;border:1px solid #d9e3dc;border-radius:14px;background:#fff;line-height:2;white-space:pre-wrap;overflow-wrap:anywhere}
     @media(max-width:560px){.abq-workspace-tab{width:100%;text-align:right}.abq-admin-workspace{padding:.75rem}}
-    @media(max-width:560px){.abq-articles-tools{grid-template-columns:1fr}.abq-library-section{min-height:92px}.abq-admin-bar>*{width:100%}.abq-editor-form{padding:.9rem}}
+    @media(max-width:900px){.abq-articles-tools{grid-template-columns:repeat(2,minmax(0,1fr))}.abq-articles-tools input{grid-column:1 / -1}}
+    @media(max-width:560px){.abq-filter-frame{padding:10px}.abq-articles-tools{grid-template-columns:1fr}.abq-articles-tools input{grid-column:auto}.abq-library-section{min-height:92px}.abq-admin-bar>*{width:100%}.abq-editor-form{padding:.9rem}}
 
     /* Unified approved blue frame for every boxed control and content panel in the library tab. */
     .abq-articles-library .abq-library-section,
@@ -145,6 +147,22 @@
     .abq-articles-library .abq-editor-status {
       border: 2px solid #2563eb !important;
     }
+    .abq-public-library-shell{direction:rtl;width:100%;margin:1.25rem 0 1.5rem;overflow:hidden;border:1px solid #d8e3f2;border-radius:22px;background:#fff;box-shadow:0 12px 34px rgba(15,35,70,.09);font-family:inherit}
+    .abq-public-library-hero{display:flex;align-items:center;justify-content:space-between;gap:1.25rem;padding:clamp(1.25rem,3vw,2.4rem);color:#fff;background:linear-gradient(125deg,#071b3b 0%,#123d73 58%,#1e5b91 100%);border-bottom:4px solid #c49a42}
+    .abq-public-library-copy{min-width:0}
+    .abq-public-library-kicker{margin-bottom:.55rem;color:#e8c978;font-size:.78rem;font-weight:800;letter-spacing:.12em}
+    .abq-public-library-hero h2{margin:0;color:#fff;font-size:clamp(1.45rem,3vw,2.2rem);line-height:1.5}
+    .abq-public-library-hero p{max-width:850px;margin:.55rem 0 0;color:#e8eef8;font-size:1rem;line-height:1.9}
+    .abq-public-library-mark{display:grid;place-items:center;flex:0 0 76px;width:76px;height:76px;border:2px solid #d7b45e;border-radius:50%;color:#f3d88e;font-size:2.7rem;background:rgba(255,255,255,.07)}
+    .abq-public-library-nav{display:flex;gap:.7rem;flex-wrap:wrap;padding:1rem 1.15rem;background:#f6f8fc;border-bottom:1px solid #e1e8f2}
+    .abq-public-library-nav button{flex:1 1 220px;min-height:52px;padding:.75rem 1rem;border:1px solid #cbd8e9;border-radius:13px;background:#fff;color:#12345b;font:inherit;font-weight:800;cursor:pointer;transition:background .15s,border-color .15s,transform .15s}
+    .abq-public-library-nav button:hover{border-color:#c49a42;transform:translateY(-1px)}
+    .abq-public-library-nav button[aria-pressed="true"]{border-color:#c49a42;background:#102e55;color:#fff;box-shadow:0 4px 12px rgba(16,46,85,.16)}
+    .abq-public-books-panel{padding:clamp(1.1rem,3vw,2rem);background:linear-gradient(135deg,#fff,#f8fafc);color:#183653;line-height:1.9}
+    .abq-public-books-panel[hidden],.abq-articles-library[hidden]{display:none!important}
+    .abq-public-books-panel h3{margin:0 0 .5rem;color:#12345b;font-size:1.25rem}
+    .abq-public-books-panel p{margin:0;padding:1rem;border-right:4px solid #c49a42;border-radius:10px;background:#f4f7fb}
+    @media(max-width:560px){.abq-public-library-hero{align-items:flex-start}.abq-public-library-mark{flex-basis:52px;width:52px;height:52px;font-size:1.9rem}.abq-public-library-nav{padding:.75rem}.abq-public-library-nav button{flex-basis:100%}}
   `;
   function renameLibraryNavigationTab() {
     const targetSelectors = [
@@ -302,6 +320,59 @@
       style.textContent = styleText;
       document.head.appendChild(style);
     }
+    const libraryShell = document.createElement("section");
+    libraryShell.className = "abq-public-library-shell";
+    libraryShell.setAttribute("aria-label", "مكتبة وأبحاث العبقري");
+    const publicHero = document.createElement("header");
+    publicHero.className = "abq-public-library-hero";
+    const publicCopy = document.createElement("div");
+    publicCopy.className = "abq-public-library-copy";
+    const publicKicker = document.createElement("div");
+    publicKicker.className = "abq-public-library-kicker";
+    publicKicker.textContent = "✦ ALABQRI • KNOWLEDGE LIBRARY";
+    const publicTitle = document.createElement("h2");
+    publicTitle.textContent = "مكتبة وأبحاث العبقري";
+    const publicDescription = document.createElement("p");
+    publicDescription.textContent = "وجهتك المعرفية للمقالات والأبحاث والكتب والمراجع؛ معرفة موثوقة، وتصنيف منظم، وتجربة قراءة تليق بالباحث والقارئ.";
+    publicCopy.append(publicKicker, publicTitle, publicDescription);
+    const publicMark = document.createElement("div");
+    publicMark.className = "abq-public-library-mark";
+    publicMark.textContent = "✧";
+    publicMark.setAttribute("aria-hidden", "true");
+    publicHero.append(publicCopy, publicMark);
+    const publicNav = document.createElement("nav");
+    publicNav.className = "abq-public-library-nav";
+    publicNav.setAttribute("aria-label", "مسارات مكتبة وأبحاث العبقري");
+    const publicArticlesButton = document.createElement("button");
+    publicArticlesButton.type = "button";
+    publicArticlesButton.textContent = "📰 المقالات والأبحاث";
+    publicArticlesButton.setAttribute("aria-pressed", "true");
+    const publicBooksButton = document.createElement("button");
+    publicBooksButton.type = "button";
+    publicBooksButton.textContent = "📚 الكتب والمراجع";
+    publicBooksButton.setAttribute("aria-pressed", "false");
+    publicNav.append(publicArticlesButton, publicBooksButton);
+    const publicBooksPanel = document.createElement("section");
+    publicBooksPanel.className = "abq-public-books-panel";
+    publicBooksPanel.hidden = true;
+    const publicBooksTitle = document.createElement("h3");
+    publicBooksTitle.textContent = "📚 مكتبة الكتب والمراجع";
+    const publicBooksNote = document.createElement("p");
+    publicBooksNote.textContent = "مساحة الكتب والمراجع متاحة ضمن المكتبة. يجري استكمال تشغيل الفهرس والقراءة والتحميل بعد اختبار منظومتها المستقلة.";
+    publicBooksPanel.append(publicBooksTitle, publicBooksNote);
+    publicArticlesButton.addEventListener("click", () => {
+      publicArticlesButton.setAttribute("aria-pressed", "true");
+      publicBooksButton.setAttribute("aria-pressed", "false");
+      publicBooksPanel.hidden = true;
+      root.hidden = false;
+    });
+    publicBooksButton.addEventListener("click", () => {
+      publicBooksButton.setAttribute("aria-pressed", "true");
+      publicArticlesButton.setAttribute("aria-pressed", "false");
+      root.hidden = true;
+      publicBooksPanel.hidden = false;
+    });
+    libraryShell.append(publicHero, publicNav, publicBooksPanel);
     const root = document.createElement("div");
     root.className = "abq-articles-library";
     root.setAttribute("aria-live", "polite");
@@ -431,8 +502,9 @@
     if (articleTab) legacySearchObserver.observe(articleTab, { childList: true, subtree: true });
     const articleHero = heading.closest(".hero-bg");
     heading.remove();
-    if (articleHero) articleHero.insertAdjacentElement("afterend", root);
-    else section.appendChild(root);
+    if (articleHero) articleHero.insertAdjacentElement("afterend", libraryShell);
+    else section.appendChild(libraryShell);
+    libraryShell.insertAdjacentElement("afterend", root);
     const status = document.createElement("div");
     status.className = "abq-articles-status";
     status.textContent = "جارٍ تحميل الأبحاث والمقالات...";
@@ -588,9 +660,11 @@
           contentTypeSelect.hidden = true;
           tools.append(searchInput,categorySelect);
         }
+        const filterFrame = el("div","abq-filter-frame");
+        filterFrame.appendChild(tools);
         const grid = el("div", "abq-articles-grid");
         const count = el("p", "abq-article-meta", "");
-        root.append(sectionGrid,tools,count,grid);
+        root.append(sectionGrid,filterFrame,count,grid);
 
         function renderSections() {
           sectionGrid.replaceChildren();
@@ -738,7 +812,7 @@
         if (initiallyAdmin) { adminMode = true; adminButton.textContent = "وضع الإدارة مفعّل"; }
         adminBar.style.gridTemplateColumns = "1fr";
         adminBar.append(adminButton, addButton, logoutButton);
-        root.insertBefore(adminBar, tools);
+        root.appendChild(adminBar);
 
         // Keep the activation control beside the existing article-admin entry point.
         const adminTriggerPair = document.createElement("div");
@@ -777,7 +851,7 @@
         workspaceNav.setAttribute("aria-label", "أقسام إدارة المكتبة");
         const workspacePanel = el("div", "abq-workspace-panel");
         adminWorkspace.append(workspaceNav, workspacePanel);
-        root.insertBefore(adminWorkspace, tools);
+        root.appendChild(adminWorkspace);
         const workspaceViews = [
           ["review","مراجعة المقالات والأبحاث"],
           ["schedule","إدارة النشر والجدولة"],
@@ -900,7 +974,7 @@
         closeLoginButton.addEventListener("click", () => { loginPanel.hidden = true; });
         loginActions.append(githubLoginButton, closeLoginButton);
         loginPanel.appendChild(loginActions);
-        root.insertBefore(loginPanel, tools);
+        root.appendChild(loginPanel);
 
         const editForm = el("form", "abq-article-card abq-editor-form");
         editForm.hidden = true;
@@ -998,8 +1072,8 @@
           draftsPanel.hidden = true;
           loginPanel.scrollIntoView({behavior:"smooth",block:"center"});
         }
-        root.insertBefore(adminStatus, tools);
-        root.insertBefore(editForm, tools);
+        root.appendChild(adminStatus);
+        root.appendChild(editForm);
 
         let creatingArticle = false;
         function toLocalDateTime(value) {
@@ -1177,7 +1251,7 @@
         draftsActions.append(draftsLoadButton, draftsRestoreButton, draftsDeleteButton);
         draftsPanel.append(draftsHeading, draftsHelp, draftsSelect, draftsActions, draftsStatus);
         draftsPanel.hidden = !adminAuthenticated;
-        root.insertBefore(draftsPanel, tools);
+        root.appendChild(draftsPanel);
         let draftRecords = [];
 
         async function refreshDrafts() {
@@ -1288,23 +1362,17 @@
         // All article-list search controls have been removed.
         render();
       })
-      .catch(() => {
-        showStatus("تعذر تحميل قائمة المقالات من الخدمة الآن. لم يتم حذف أي بيانات أو إجراء أي تعديل عليها.");
-        const fallbackPanel = el("section", "abq-admin-login");
-        fallbackPanel.setAttribute("aria-labelledby", "abq-library-fallback-title");
-        fallbackPanel.appendChild(el("div", "abq-admin-login-icon", "🔐"));
-        const fallbackTitle = el("h3", "", "تفعيل أدوات الإدارة");
-        fallbackTitle.id = "abq-library-fallback-title";
-        fallbackPanel.appendChild(fallbackTitle);
-        fallbackPanel.appendChild(el("p", "", "يمكنك المتابعة عبر GitHub للتحقق من حساب المالك. إذا استمر تعذر تحميل المكتبة، فتحقق من اتصال خدمة المقالات قبل إجراء أي تعديل."));
-        const fallbackStatus = el("p", "abq-admin-login-status", "حالة المكتبة: لم يكتمل التحميل؛ لم يتم حفظ أو حذف أي مادة.");
-        fallbackStatus.setAttribute("role", "status");
-        const fallbackAdminButton = el("button", "abq-admin-button abq-admin-button-primary", "المتابعة باستخدام GitHub");
-        fallbackAdminButton.type = "button";
-        fallbackAdminButton.addEventListener("click", () => { window.location.assign("/api/admin/github/login"); });
-        const fallbackActions = el("div", "abq-admin-login-actions");
-        fallbackActions.appendChild(fallbackAdminButton);
-        fallbackPanel.append(fallbackStatus, fallbackActions);
+      .catch(error => {
+        console.error("ALABQRI_PUBLIC_LIBRARY_RENDER_ERROR", error);
+        showStatus("تعذر عرض مكتبة المقالات: " + (error?.message || "خطأ غير محدد") + ". بيانات المقالات لم تُعدّل ولم تُحذف.");
+        console.error("ALABQRI_PUBLIC_LIBRARY_RENDER_DIAGNOSTIC", { message: String(error?.message || error || "Unknown error"), stack: String(error?.stack || "") });
+        const fallbackPanel = el("section", "abq-articles-status");
+        fallbackPanel.setAttribute("role", "alert");
+        fallbackPanel.appendChild(el("p", "", "هذه مشكلة في تحميل المحتوى العام، ولا تتطلب تسجيل الدخول إلى GitHub. أدوات الإدارة منفصلة عن عرض المقالات للزوار."));
+        const retryButton = el("button", "abq-admin-button abq-admin-button-primary", "إعادة محاولة تحميل المقالات");
+        retryButton.type = "button";
+        retryButton.addEventListener("click", () => { window.location.reload(); });
+        fallbackPanel.appendChild(retryButton);
         root.appendChild(fallbackPanel);
       });
   }
