@@ -851,7 +851,7 @@
         workspaceNav.setAttribute("aria-label", "أقسام إدارة المكتبة");
         const workspacePanel = el("div", "abq-workspace-panel");
         adminWorkspace.append(workspaceNav, workspacePanel);
-        root.insertBefore(adminWorkspace, tools);
+        root.appendChild(adminWorkspace);
         const workspaceViews = [
           ["review","مراجعة المقالات والأبحاث"],
           ["schedule","إدارة النشر والجدولة"],
@@ -974,7 +974,7 @@
         closeLoginButton.addEventListener("click", () => { loginPanel.hidden = true; });
         loginActions.append(githubLoginButton, closeLoginButton);
         loginPanel.appendChild(loginActions);
-        root.insertBefore(loginPanel, tools);
+        root.appendChild(loginPanel);
 
         const editForm = el("form", "abq-article-card abq-editor-form");
         editForm.hidden = true;
@@ -1072,8 +1072,8 @@
           draftsPanel.hidden = true;
           loginPanel.scrollIntoView({behavior:"smooth",block:"center"});
         }
-        root.insertBefore(adminStatus, tools);
-        root.insertBefore(editForm, tools);
+        root.appendChild(adminStatus);
+        root.appendChild(editForm);
 
         let creatingArticle = false;
         function toLocalDateTime(value) {
@@ -1251,7 +1251,7 @@
         draftsActions.append(draftsLoadButton, draftsRestoreButton, draftsDeleteButton);
         draftsPanel.append(draftsHeading, draftsHelp, draftsSelect, draftsActions, draftsStatus);
         draftsPanel.hidden = !adminAuthenticated;
-        root.insertBefore(draftsPanel, tools);
+        root.appendChild(draftsPanel);
         let draftRecords = [];
 
         async function refreshDrafts() {
