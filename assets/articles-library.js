@@ -1033,11 +1033,41 @@
           wrap.appendChild(select); return wrap;
         };
         const classificationField = textField("التصنيف العلمي المعتمد","scientificClassification","",240);
-        const sectionIdField = textField("معرّف القسم المعتمد","sectionId","",120);
-        const specialtyField = textField("التخصص الفرعي (اختياري)","subSpecialty","",200);
-        const contentTypeField = selectField("نوع المحتوى","contentType",[
-          {label:"مقال",value:"article"},{label:"بحث علمي",value:"research"},{label:"دراسة",value:"study"},{label:"دليل معرفي",value:"guide"},{label:"مراجعة علمية",value:"review"}
-        ]);
+        const sectionIdField = selectField("معرّف القسم المعتمد","sectionId",[]);
+        const specialtyField = selectField("التخصص الفرعي (اختياري)","subSpecialty",[]);
+        const contentTypeField = selectField("نوع المحتوى","contentType",[]);
+        const taxonomyStatus = el("p","abq-editor-section-help","جارٍ تحميل الأقسام والتخصصات وأنواع المحتوى من قاعدة بيانات المكتبة...");
+        function fillTaxonomySelect(select, rows, placeholder, selectedValue="") {
+          select.replaceChildren();
+          const blank=el("option","",placeholder); blank.value=""; select.appendChild(blank);
+          (rows||[]).filter(row=>row.active!==0).forEach(row=>{
+            const option=el("option","",row.name); option.value=row.id; select.appendChild(option);
+          });
+          select.value=selectedValue || "";
+        }
+        let libraryTaxonomy = null;
+        async function loadLibraryTaxonomy() {
+          taxonomyStatus.textContent="جارٍ تحميل التصنيفات المعتمدة...";
+          try {
+            const response=await fetch("/api/library/taxonomy",{headers:{"Accept":"application/json"},credentials:"same-origin",cache:"no-store"});
+            const data=await response.json().catch(()=>({}));
+            if(!response.ok || !data.available) throw new Error(data.code==="TAXONOMY_NOT_INSTALLED" ? "جداول التصنيفات غير مثبتة في قاعدة البيانات؛ يلزم اعتماد مهاجرات التصنيفات أولًا." : (data.error || "تعذر تحميل التصنيفات المعتمدة."));
+            libraryTaxonomy=data;
+            fillTaxonomySelect(sectionIdField.querySelector("select"),data.sections,"اختر القسم");
+            fillTaxonomySelect(contentTypeField.querySelector("select"),data.contentTypes,"اختر نوع المحتوى");
+            fillTaxonomySelect(specialtyField.querySelector("select"),[],"دون تخصص فرعي");
+            taxonomyStatus.textContent="تم تحميل "+data.sections.length+" أقسام و"+data.specialties.length+" تخصصات و"+data.contentTypes.length+" أنواع محتوى.";
+          } catch(error) {
+            libraryTaxonomy=null;
+            taxonomyStatus.textContent=error.message || "تعذر تحميل قوائم التصنيف.";
+          }
+        }
+        function refreshSpecialties(selected="") {
+          const sectionId=sectionIdField.querySelector("select").value;
+          const rows=(libraryTaxonomy?.specialties||[]).filter(item=>String(item.primary_section_id||"")===sectionId);
+          fillTaxonomySelect(specialtyField.querySelector("select"),rows,"دون تخصص فرعي",selected);
+        }
+        sectionIdField.querySelector("select").addEventListener("change",()=>refreshSpecialties());
         const reviewWrap = el("label","abq-editor-field");
         const reviewInput = el("input"); reviewInput.type="checkbox"; reviewInput.name="requiresSpecialistReview"; reviewInput.style.marginInlineStart=".5rem";
         reviewWrap.append(reviewInput,el("span","","يتطلب مراجعة علمية متخصصة"));
@@ -1056,8 +1086,10 @@
           editCategoryWrap,
           classificationField,
           sectionIdField,
+          sectionIdField,
           specialtyField,
           contentTypeField,
+          taxonomyStatus,
           reviewWrap,
           el("h4", "abq-editor-section-title", "ثانيًا: بيانات النشر"),
           el("p", "abq-editor-section-help", "احتفظ بتاريخ المادة الأصلي، واستخدم موعد الجدولة فقط إذا أردت نشرها لاحقًا."),
@@ -1126,9 +1158,9 @@
           editForm.elements.title.value = article.title || "";
           editCategory.value = article.category || "موضوعات معرفية";
           editForm.elements.scientificClassification.value = article.scientific_classification || "";
-          editForm.elements.sectionId.value = article.section_id || "";
-          editForm.elements.subSpecialty.value = article.sub_specialty || "";
-          editForm.elements.contentType.value = article.content_type || "";
+          sectionIdField.querySelector("select").value = article.primary_section_id || article.section_id || "";
+          refreshSpecialties(article.primary_specialty_id || article.sub_specialty || "");
+          contentTypeField.querySelector("select").value = article.content_type_id || article.content_type || "";
           editForm.elements.requiresSpecialistReview.checked = Boolean(article.requires_specialist_review);
           editForm.elements.date.value = article.date || "";
           editForm.elements.scheduledAt.value = toLocalDateTime(article.scheduled_at || article.scheduledAt || "");
@@ -1154,9 +1186,9 @@
           editForm.elements.id.value = "article-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2,8);
           editCategory.value = "موضوعات معرفية";
           editForm.elements.scientificClassification.value = "";
-          editForm.elements.sectionId.value = "";
-          editForm.elements.subSpecialty.value = "";
-          editForm.elements.contentType.value = "";
+          sectionIdField.querySelector("select").value = "";
+          refreshSpecialties();
+          contentTypeField.querySelector("select").value = "";
           editForm.elements.requiresSpecialistReview.checked = false;
           editTitle.textContent = "إضافة مقال أو بحث";
           editForm.elements.title.required = true;
@@ -1176,6 +1208,7 @@
             const response = await fetch("/api/articles", {headers:{"Accept":"application/json"},credentials:"same-origin",cache:"no-store"});
             const data = await response.json().catch(()=>({}));
             if (!response.ok || !Array.isArray(data.articles) || !data.admin) throw new Error(data.fallback ? "نسخة المعاينة لا تتصل بقاعدة D1 عبر binding باسم DB؛ لم يتم حفظ أو تغيير أي مقال." : (data.error || "تعذر تحميل المقالات المجدولة."));
+            await loadLibraryTaxonomy();
             adminAuthenticated = true; articles = filterUniqueArticles(data.articles); adminMode = true;
             draftsPanel.hidden = false;
             addButton.hidden = false; logoutButton.hidden = false; adminWorkspace.hidden = false; render();
@@ -1199,9 +1232,9 @@
             title: editForm.elements.title.value.trim(),
             category: editCategory.value,
             scientificClassification: editForm.elements.scientificClassification.value.trim(),
-            sectionId: editForm.elements.sectionId.value.trim(),
-            subSpecialty: editForm.elements.subSpecialty.value.trim(),
-            contentType: editForm.elements.contentType.value,
+            sectionId: sectionIdField.querySelector("select").value,
+            subSpecialty: specialtyField.querySelector("select").value,
+            contentType: contentTypeField.querySelector("select").value,
             requiresSpecialistReview: editForm.elements.requiresSpecialistReview.checked,
             date: editForm.elements.date.value.trim(),
             excerpt: editForm.elements.excerpt.value.trim(),
