@@ -237,11 +237,32 @@ export async function onRequest({request, env}) {
       if (duplicate) return json({error:"يوجد مقال آخر بالعنوان نفسه. عدّل المقال الموجود بدل إنشاء نسخة مكررة.", duplicateId:duplicate.id},409);
       const canonicalDuplicate = canonicalArticles.find(item => item.id !== String(a.id) && normalizeTitle(item.title) === normalizedNewTitle);
       if (canonicalDuplicate) return json({error:"العنوان موجود بالفعل ضمن المقالات المرجعية؛ راجع المقال الحالي بدل تكراره.", duplicateId:canonicalDuplicate.id},409);
+      const taxonomyTables = await env.DB.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name IN ('library_sections','library_specialties','library_content_types','library_article_classification')").all();
+      const taxonomyNames = new Set((taxonomyTables.results || []).map(row => String(row.name)));
+      const taxonomyReady = ["library_sections","library_specialties","library_content_types","library_article_classification"].every(name => taxonomyNames.has(name));
+      const sectionId = String(a.sectionId || "").trim();
+      const specialtyId = String(a.subSpecialty || "").trim();
+      const contentTypeId = String(a.contentType || "").trim();
+      if (sectionId || specialtyId || contentTypeId) {
+        if (!taxonomyReady) return json({error:"جداول التصنيفات المعتمدة غير مثبتة؛ لم يتم حفظ بيانات التصنيف."},503);
+        if (!sectionId || !contentTypeId) return json({error:"اختر القسم المعتمد ونوع المحتوى."},400);
+        const section = await env.DB.prepare("SELECT id FROM library_sections WHERE id=?1 AND active=1").bind(sectionId).first();
+        const type = await env.DB.prepare("SELECT id FROM library_content_types WHERE id=?1 AND active=1").bind(contentTypeId).first();
+        if (!section || !type) return json({error:"القسم أو نوع المحتوى غير موجود أو غير نشط."},400);
+        if (specialtyId) {
+          const specialty = await env.DB.prepare("SELECT id FROM library_specialties WHERE id=?1 AND primary_section_id=?2 AND active=1").bind(specialtyId,sectionId).first();
+          if (!specialty) return json({error:"التخصص المختار لا يتبع القسم المحدد أو غير نشط."},400);
+        }
+      }
       await env.DB.batch([
         env.DB.prepare(`INSERT INTO articles(id,title,category,date,excerpt,content,scheduled_at,tags_json,seo_title,seo_description,seo_keywords,canonical_url,og_image,updated_at)
           VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,CURRENT_TIMESTAMP)
           ON CONFLICT(id) DO UPDATE SET title=excluded.title,category=excluded.category,date=excluded.date,excerpt=excluded.excerpt,content=excluded.content,scheduled_at=excluded.scheduled_at,tags_json=excluded.tags_json,seo_title=excluded.seo_title,seo_description=excluded.seo_description,seo_keywords=excluded.seo_keywords,canonical_url=excluded.canonical_url,og_image=excluded.og_image,updated_at=CURRENT_TIMESTAMP`)
           .bind(String(a.id),a.title.trim(),a.category,a.date,a.excerpt,a.content,scheduledAt,JSON.stringify(metadata.tags),metadata.seoTitle,metadata.seoDescription,metadata.seoKeywords,metadata.canonicalUrl,metadata.ogImage),
+        ...(taxonomyReady && sectionId && contentTypeId ? [env.DB.prepare(`INSERT INTO library_article_classification(article_id,primary_section_id,primary_specialty_id,content_type_id,editorial_status,updated_at)
+          VALUES(?1,?2,?3,?4,?5,CURRENT_TIMESTAMP)
+          ON CONFLICT(article_id) DO UPDATE SET primary_section_id=excluded.primary_section_id,primary_specialty_id=excluded.primary_specialty_id,content_type_id=excluded.content_type_id,editorial_status=excluded.editorial_status,updated_at=CURRENT_TIMESTAMP`)
+          .bind(String(a.id),sectionId,specialtyId||null,contentTypeId,a.requiresSpecialistReview?"needs_scientific_review":"pending_review")] : []),
         env.DB.prepare("INSERT INTO article_admin_audit(actor,action,article_id,details) VALUES(?1,?2,?3,?4)")
           .bind(ownerSession.login,scheduledAt ? "schedule_or_update" : "publish_or_update",String(a.id),String(scheduledAt || "published").slice(0,500))
       ]);
