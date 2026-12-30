@@ -781,7 +781,6 @@
         // Owner authorization is verified server-side through the signed GitHub OAuth session.
         let adminAuthenticated = Boolean(initiallyAdmin);
         let adminMode = false;
-        const adminBar = el("div", "abq-admin-bar");
         const adminButton = el("button", "abq-admin-button", "تفعيل أدوات الإدارة");
         adminButton.type = "button";
         const addButton = el("button", "abq-admin-button abq-admin-button-primary", "إضافة مقال أو بحث");
@@ -810,11 +809,8 @@
         });
         addButton.hidden = !initiallyAdmin;
         if (initiallyAdmin) { adminMode = true; adminButton.textContent = "وضع الإدارة مفعّل"; }
-        adminBar.style.gridTemplateColumns = "1fr";
-        adminBar.append(adminButton, addButton, logoutButton);
-        root.appendChild(adminBar);
-
-        // Keep the activation control beside the existing article-admin entry point.
+        // Keep all owner controls in the same visual group beside the existing entry point.
+        // In RTL layout, the add/logout controls follow the activation control toward its left.
         const adminTriggerPair = document.createElement("div");
         adminTriggerPair.className = "abq-admin-trigger-pair";
         adminTriggerPair.setAttribute("role", "group");
@@ -831,7 +827,7 @@
           );
           if (!trigger || trigger.parentElement === adminTriggerPair) return Boolean(trigger);
           trigger.parentNode.insertBefore(adminTriggerPair, trigger);
-          adminTriggerPair.append(trigger, adminButton);
+          adminTriggerPair.append(trigger, adminButton, addButton, logoutButton);
           return true;
         }
         if (!placeAdminActivationButton()) {
