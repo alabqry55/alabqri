@@ -9501,6 +9501,59 @@ html body footer.abq-footer-unified-frame > .container{
 }
 </style>
 <link rel="stylesheet" href="/assets/tasbih-library.css">
+<style id="abq-home-announcement-ticker-20261226">
+/* Unified Arabic homepage ticker: navy/gold, continuous left-to-right motion. */
+#abq-home-announcement-ticker{
+  width:100%;max-width:100%;overflow:hidden;position:relative;isolation:isolate;
+  margin:1rem 0 1.15rem;padding:.82rem 0;
+  border:1px solid #d4af37;border-radius:1rem;
+  background:linear-gradient(105deg,#0f2f69 0%,#173f86 58%,#102b50 100%);
+  box-shadow:0 10px 24px -18px rgba(15,47,105,.65),inset 0 1px 0 rgba(255,255,255,.12);
+  direction:ltr;contain:layout paint;
+}
+#abq-home-announcement-ticker:before,
+#abq-home-announcement-ticker:after{
+  content:"";position:absolute;z-index:2;top:0;bottom:0;width:2.5rem;pointer-events:none;
+}
+#abq-home-announcement-ticker:before{left:0;background:linear-gradient(90deg,#0f2f69,transparent)}
+#abq-home-announcement-ticker:after{right:0;background:linear-gradient(270deg,#102b50,transparent)}
+#abq-home-announcement-ticker .abq-home-ticker-track{
+  display:flex;width:max-content;align-items:center;will-change:transform;
+  animation:abq-home-ticker-left-to-right 34s linear infinite;
+}
+#abq-home-announcement-ticker .abq-home-ticker-sequence{
+  display:flex;flex:0 0 auto;align-items:center;gap:1.4rem;padding-inline:1.2rem;
+}
+#abq-home-announcement-ticker .abq-home-ticker-item{
+  display:inline-flex;flex:0 0 auto;align-items:center;gap:.55rem;
+  white-space:nowrap;color:#fff;font-family:'Cairo',sans-serif;
+  font-size:clamp(.78rem,1.25vw,.96rem);font-weight:700;line-height:1.8;
+}
+#abq-home-announcement-ticker .abq-home-ticker-item b{
+  color:#f4d783;font-weight:900;white-space:nowrap;
+}
+#abq-home-announcement-ticker .abq-home-ticker-separator{
+  flex:0 0 auto;color:#d4af37;font-size:1.1rem;font-weight:900;
+}
+@keyframes abq-home-ticker-left-to-right{
+  from{transform:translateX(-50%)}
+  to{transform:translateX(0)}
+}
+@media(hover:hover){
+  #abq-home-announcement-ticker:hover .abq-home-ticker-track,
+  #abq-home-announcement-ticker:focus-within .abq-home-ticker-track{animation-play-state:paused}
+}
+@media(max-width:640px){
+  #abq-home-announcement-ticker{margin:.8rem 0 1rem;padding:.68rem 0;border-radius:.8rem}
+  #abq-home-announcement-ticker .abq-home-ticker-track{animation-duration:29s}
+  #abq-home-announcement-ticker .abq-home-ticker-sequence{gap:1rem;padding-inline:1rem}
+  #abq-home-announcement-ticker .abq-home-ticker-item{font-size:.76rem}
+}
+@media(prefers-reduced-motion:reduce){
+  #abq-home-announcement-ticker .abq-home-ticker-track{animation:none;transform:none}
+  #abq-home-announcement-ticker .abq-home-ticker-sequence[aria-hidden="true"]{display:none}
+}
+</style>
 </head>
 <body class="min-h-screen flex flex-col">
 
@@ -9700,6 +9753,30 @@ html body footer.abq-footer-unified-frame > .container{
     </div>
 </div>
 
+
+<!-- ALABQRI: unified homepage announcement ticker -->
+<section id="abq-home-announcement-ticker" class="abq-home-ticker" role="region" aria-label="رسائل وإعلانات منصة العبقري" dir="ltr">
+  <div class="abq-home-ticker-track">
+    <div class="abq-home-ticker-sequence" dir="ltr">
+      <span class="abq-home-ticker-item" dir="rtl"><b>🌿 ترحيب</b><span>أهلاً بأعضاء وزوار منصة العبقري الكرام — هنا نرتقي بالإنسان، ونصنع المعرفة، ونقود المستقبل.</span></span>
+      <span class="abq-home-ticker-separator" aria-hidden="true">✦</span>
+      <span class="abq-home-ticker-item" dir="rtl"><b>🎓 الدورات والدبلومات</b><span>تابعوا أحدث البرامج التدريبية والدبلومات وفرص التطوير والتأهيل بمركز العبقري.</span></span>
+      <span class="abq-home-ticker-separator" aria-hidden="true">✦</span>
+      <span class="abq-home-ticker-item" dir="rtl"><b>📚 المقالات والأبحاث</b><span>اكتشفوا أحدث المقالات والأبحاث في العلوم الشرعية وعلم النفس الإسلامي والتنمية البشرية.</span></span>
+      <span class="abq-home-ticker-separator" aria-hidden="true">✦</span>
+      <span class="abq-home-ticker-item" dir="rtl"><b>📢 إعلانات المركز</b><span>تابعوا إعلانات المركز وخدماته واستشاراته والفعاليات والمواعيد الجديدة.</span></span>
+    </div>
+    <div class="abq-home-ticker-sequence" dir="ltr" aria-hidden="true">
+      <span class="abq-home-ticker-item" dir="rtl"><b>🌿 ترحيب</b><span>أهلاً بأعضاء وزوار منصة العبقري الكرام — هنا نرتقي بالإنسان، ونصنع المعرفة، ونقود المستقبل.</span></span>
+      <span class="abq-home-ticker-separator">✦</span>
+      <span class="abq-home-ticker-item" dir="rtl"><b>🎓 الدورات والدبلومات</b><span>تابعوا أحدث البرامج التدريبية والدبلومات وفرص التطوير والتأهيل بمركز العبقري.</span></span>
+      <span class="abq-home-ticker-separator">✦</span>
+      <span class="abq-home-ticker-item" dir="rtl"><b>📚 المقالات والأبحاث</b><span>اكتشفوا أحدث المقالات والأبحاث في العلوم الشرعية وعلم النفس الإسلامي والتنمية البشرية.</span></span>
+      <span class="abq-home-ticker-separator">✦</span>
+      <span class="abq-home-ticker-item" dir="rtl"><b>📢 إعلانات المركز</b><span>تابعوا إعلانات المركز وخدماته واستشاراته والفعاليات والمواعيد الجديدة.</span></span>
+    </div>
+  </div>
+</section>
 
 <!-- الأزرار الرئيسية أسفل صورة الهيرو -->
 
