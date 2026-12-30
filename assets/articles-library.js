@@ -85,7 +85,7 @@
     .abq-admin-button,.abq-editor-action{padding:.75rem 1rem;border:1px solid #b88a2b;border-radius:12px;background:#fff;color:#173b2d;font:inherit;font-weight:700;cursor:pointer}
     .abq-admin-button-primary,.abq-editor-action-primary{background:#173b2d;color:#fff;border-color:#173b2d}
     .abq-admin-button-danger{border-color:#e2b8b8;color:#9f2727}
-    .abq-admin-login{margin:1rem 0;padding:1.25rem;border:1px solid #d9e3dc;border-right:4px solid #b88a2b;border-radius:18px;background:linear-gradient(135deg,#fbfcfa,#f5f8f5);color:#24352d;text-align:center}
+    .abq-admin-login{flex:0 0 100%;width:100%;box-sizing:border-box;margin:.25rem 0 0;padding:1.25rem;border:1px solid #d9e3dc;border-right:4px solid #b88a2b;border-radius:18px;background:linear-gradient(135deg,#fbfcfa,#f5f8f5);color:#24352d;text-align:center}
     .abq-admin-login[hidden]{display:none}
     .abq-admin-login-icon{display:grid;place-items:center;width:56px;height:56px;margin:0 auto .65rem;border-radius:50%;background:#e9f0eb;font-size:1.6rem}
     .abq-admin-login h3,.abq-editor-section-title{margin:.35rem 0 .6rem;color:#173b2d;line-height:1.7}
@@ -970,7 +970,8 @@
         closeLoginButton.addEventListener("click", () => { loginPanel.hidden = true; });
         loginActions.append(githubLoginButton, closeLoginButton);
         loginPanel.appendChild(loginActions);
-        root.appendChild(loginPanel);
+        // Keep the GitHub sign-in panel anchored to the same top admin-control group.
+        adminTriggerPair.appendChild(loginPanel);
 
         const editForm = el("form", "abq-article-card abq-editor-form");
         editForm.hidden = true;
@@ -1066,7 +1067,8 @@
           loginPanel.hidden = false;
           editForm.hidden = true;
           draftsPanel.hidden = true;
-          loginPanel.scrollIntoView({behavior:"smooth",block:"center"});
+          // The panel now expands directly beneath the activation button, in its top-page location.
+          adminTriggerPair.scrollIntoView({behavior:"smooth",block:"nearest"});
         }
         root.appendChild(adminStatus);
         root.appendChild(editForm);
