@@ -1016,6 +1016,31 @@
         });
         editCategory.classList.add("abq-editor-control");
         editCategoryWrap.appendChild(editCategory);
+        const textField = (labelText, name, value="", maxLength=240) => {
+          const wrap = el("label", "abq-editor-field");
+          wrap.appendChild(el("span", "", labelText));
+          const input = el("input");
+          input.name = name; input.value = value || ""; input.maxLength = maxLength;
+          input.className = "abq-editor-control";
+          wrap.appendChild(input); return wrap;
+        };
+        const selectField = (labelText, name, options) => {
+          const wrap = el("label", "abq-editor-field");
+          wrap.appendChild(el("span", "", labelText));
+          const select = el("select"); select.name = name; select.className = "abq-editor-control";
+          const empty = el("option", "", "اختر من القائمة"); empty.value = ""; select.appendChild(empty);
+          options.forEach(item => { const option=el("option","",item.label); option.value=item.value; select.appendChild(option); });
+          wrap.appendChild(select); return wrap;
+        };
+        const classificationField = textField("التصنيف العلمي المعتمد","scientificClassification","",240);
+        const sectionIdField = textField("معرّف القسم المعتمد","sectionId","",120);
+        const specialtyField = textField("التخصص الفرعي (اختياري)","subSpecialty","",200);
+        const contentTypeField = selectField("نوع المحتوى","contentType",[
+          {label:"مقال",value:"article"},{label:"بحث علمي",value:"research"},{label:"دراسة",value:"study"},{label:"دليل معرفي",value:"guide"},{label:"مراجعة علمية",value:"review"}
+        ]);
+        const reviewWrap = el("label","abq-editor-field");
+        const reviewInput = el("input"); reviewInput.type="checkbox"; reviewInput.name="requiresSpecialistReview"; reviewInput.style.marginInlineStart=".5rem";
+        reviewWrap.append(reviewInput,el("span","","يتطلب مراجعة علمية متخصصة"));
         const scheduleWrap = el("label");
         scheduleWrap.style.cssText = "display:block;margin:.7rem 0;font-weight:700";
         scheduleWrap.appendChild(el("span", "", "موعد النشر المجدول (بتوقيت جهازك / القاهرة)"));
@@ -1029,6 +1054,11 @@
           el("p", "abq-editor-section-help", "حدد عنوانًا واضحًا واختر القسم الرئيسي الأنسب للمادة."),
           field("عنوان المقال أو البحث","title",""),
           editCategoryWrap,
+          classificationField,
+          sectionIdField,
+          specialtyField,
+          contentTypeField,
+          reviewWrap,
           el("h4", "abq-editor-section-title", "ثانيًا: بيانات النشر"),
           el("p", "abq-editor-section-help", "احتفظ بتاريخ المادة الأصلي، واستخدم موعد الجدولة فقط إذا أردت نشرها لاحقًا."),
           field("التاريخ الأصلي الظاهر للمقال (لا يتغير تلقائيًا)","date",""),
@@ -1095,6 +1125,11 @@
           editForm.elements.id.value = article.id;
           editForm.elements.title.value = article.title || "";
           editCategory.value = article.category || "موضوعات معرفية";
+          editForm.elements.scientificClassification.value = article.scientific_classification || "";
+          editForm.elements.sectionId.value = article.section_id || "";
+          editForm.elements.subSpecialty.value = article.sub_specialty || "";
+          editForm.elements.contentType.value = article.content_type || "";
+          editForm.elements.requiresSpecialistReview.checked = Boolean(article.requires_specialist_review);
           editForm.elements.date.value = article.date || "";
           editForm.elements.scheduledAt.value = toLocalDateTime(article.scheduled_at || article.scheduledAt || "");
           editForm.elements.excerpt.value = article.excerpt || "";
@@ -1118,6 +1153,11 @@
           editForm.reset();
           editForm.elements.id.value = "article-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2,8);
           editCategory.value = "موضوعات معرفية";
+          editForm.elements.scientificClassification.value = "";
+          editForm.elements.sectionId.value = "";
+          editForm.elements.subSpecialty.value = "";
+          editForm.elements.contentType.value = "";
+          editForm.elements.requiresSpecialistReview.checked = false;
           editTitle.textContent = "إضافة مقال أو بحث";
           editForm.elements.title.required = true;
           editForm.elements.date.required = true;
@@ -1158,6 +1198,11 @@
             id: editForm.elements.id.value,
             title: editForm.elements.title.value.trim(),
             category: editCategory.value,
+            scientificClassification: editForm.elements.scientificClassification.value.trim(),
+            sectionId: editForm.elements.sectionId.value.trim(),
+            subSpecialty: editForm.elements.subSpecialty.value.trim(),
+            contentType: editForm.elements.contentType.value,
+            requiresSpecialistReview: editForm.elements.requiresSpecialistReview.checked,
             date: editForm.elements.date.value.trim(),
             excerpt: editForm.elements.excerpt.value.trim(),
             content: editForm.elements.content.value,
