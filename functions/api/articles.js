@@ -174,6 +174,15 @@ export async function onRequest({request, env}) {
           allResults = oldest.results || [];
         }
       }
+      const taxonomyTableCheck = await env.DB.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='library_article_classification'").all();
+      if ((taxonomyTableCheck.results || []).length) {
+        const classificationRows = await env.DB.prepare("SELECT article_id,primary_section_id,primary_specialty_id,content_type_id,editorial_status FROM library_article_classification").all();
+        const classificationById = new Map((classificationRows.results || []).map(row => [String(row.article_id),row]));
+        allResults = allResults.map(article => {
+          const classification = classificationById.get(String(article.id));
+          return classification ? {...article,primary_section_id:classification.primary_section_id,primary_specialty_id:classification.primary_specialty_id,content_type_id:classification.content_type_id,requires_specialist_review:classification.editorial_status==="needs_scientific_review"} : article;
+        });
+      }
       // Filter public output only after retaining the full row set for canonical matching.
       // Otherwise a future-dated canonical article could accidentally reappear via fallback.
       const now = Date.now();
