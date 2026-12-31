@@ -1086,7 +1086,6 @@
           editCategoryWrap,
           classificationField,
           sectionIdField,
-          sectionIdField,
           specialtyField,
           contentTypeField,
           taxonomyStatus,
