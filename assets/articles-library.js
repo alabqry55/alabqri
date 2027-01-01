@@ -1039,7 +1039,7 @@
           {value:"set",label:"تعيين / تحديث التصنيف"},{value:"keep",label:"الاحتفاظ بالتصنيف الحالي دون تغيير"},{value:"clear",label:"إزالة التصنيف صراحة"}
         ]);
         const editorialStatusField = selectField("حالة المراجعة","editorialStatus",[
-          {value:"pending_review",label:"بانتظار المراجعة"},{value:"needs_editorial_review",label:"يحتاج مراجعة تحريرية"},{value:"needs_scientific_review",label:"يحتاج مراجعة علمية"},{value:"approved",label:"معتمد"}
+          {value:"pending_review",label:"بانتظار المراجعة"},{value:"needs_editorial_review",label:"يحتاج مراجعة تحريرية"},{value:"needs_scientific_review",label:"يحتاج مراجعة علمية"},{value:"needs_sharia_review",label:"يحتاج مراجعة شرعية"},{value:"duplicate_or_title_review",label:"مراجعة تكرار أو عنوان"},{value:"approved",label:"معتمد"}
         ]);
         const taxonomyStatus = el("p","abq-editor-section-help","جارٍ تحميل الأقسام والتخصصات وأنواع المحتوى من قاعدة بيانات المكتبة...");
         function fillTaxonomySelect(select, rows, placeholder, selectedValue="") {
