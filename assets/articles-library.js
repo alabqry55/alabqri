@@ -1076,9 +1076,6 @@
           fillTaxonomySelect(specialtyField.querySelector("select"),rows,"دون تخصص فرعي",selected);
         }
         sectionIdField.querySelector("select").addEventListener("change",()=>refreshSpecialties());
-        const reviewWrap = el("label","abq-editor-field");
-        const reviewInput = el("input"); reviewInput.type="checkbox"; reviewInput.name="requiresSpecialistReview"; reviewInput.style.marginInlineStart=".5rem";
-        reviewWrap.append(reviewInput,el("span","","يتطلب مراجعة علمية متخصصة"));
         const scheduleWrap = el("label");
         scheduleWrap.style.cssText = "display:block;margin:.7rem 0;font-weight:700";
         scheduleWrap.appendChild(el("span", "", "موعد النشر المجدول (بتوقيت جهازك / القاهرة)"));
@@ -1092,14 +1089,12 @@
           el("p", "abq-editor-section-help", "حدد عنوانًا واضحًا واختر القسم الرئيسي الأنسب للمادة."),
           field("عنوان المقال أو البحث","title",""),
           editCategoryWrap,
-          classificationField,
           sectionIdField,
           specialtyField,
           contentTypeField,
           taxonomyStatus,
           classificationActionField,
           editorialStatusField,
-          reviewWrap,
           el("h4", "abq-editor-section-title", "ثانيًا: بيانات النشر"),
           el("p", "abq-editor-section-help", "احتفظ بتاريخ المادة الأصلي، واستخدم موعد الجدولة فقط إذا أردت نشرها لاحقًا."),
           field("التاريخ الأصلي الظاهر للمقال (لا يتغير تلقائيًا)","date",""),
