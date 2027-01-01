@@ -142,7 +142,7 @@ jobs:
             "migration_file_hashes_verified": True,
               "execution_scope": "in-memory SQLite loaded from read-only export of dedicated restore D1; no remote SQL writes"
           }
-          Path("migration-rehearsal-result.json").write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+          Path("migration-rehearsal-result.json").write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
           if result["integrity"] != "ok" or result["foreign_key_violations"] != 0:
               raise SystemExit("FAIL: local rehearsal integrity gate failed")
           if result["articles"] != 50 or result["sections"] != 10:
