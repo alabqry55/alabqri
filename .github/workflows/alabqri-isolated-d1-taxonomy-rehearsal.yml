@@ -1,0 +1,180 @@
+name: ALABQRI isolated D1 taxonomy migration rehearsal
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: alabqri-isolated-d1-taxonomy-rehearsal
+  cancel-in-progress: false
+
+jobs:
+  snapshot-and-local-rehearsal:
+    name: Export isolated D1, verify identity, rehearse locally only
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.ALABQRI_D1_READONLY_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      ALABQRI_RESTORE_D1_ID: a899cb2d-903c-4ec0-a0d0-559a700f6738
+      ALABQRI_PREVIEW_D1_ID: 2ca83444-b79b-4b71-89a6-4dc9d16cf23e
+      ALABQRI_PRODUCTION_D1_ID: ec89342f-1553-48e8-969e-07dc0b86b2a7
+      ALABQRI_RESTORE_D1_NAME: alabqri-preview-restore-test
+
+    steps:
+      - name: Check out exact workflow commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+
+      - name: Validate credentials and protected-target exclusions
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$CLOUDFLARE_API_TOKEN" || { echo "::error::Missing ALABQRI_D1_READONLY_TOKEN"; exit 1; }
+          test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "::error::Missing CLOUDFLARE_ACCOUNT_ID"; exit 1; }
+          test "$ALABQRI_RESTORE_D1_ID" = "a899cb2d-903c-4ec0-a0d0-559a700f6738"
+          test "$ALABQRI_RESTORE_D1_ID" != "$ALABQRI_PREVIEW_D1_ID"
+          test "$ALABQRI_RESTORE_D1_ID" != "$ALABQRI_PRODUCTION_D1_ID"
+
+      - name: Verify D1 identity by Cloudflare metadata API
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/d1/database" \
+            -o d1-metadata.json
+          jq -e --arg id "$ALABQRI_RESTORE_D1_ID" --arg name "$ALABQRI_RESTORE_D1_NAME" \
+            '[.result[] | select(.uuid == $id and .name == $name)] | length == 1' d1-metadata.json >/dev/null
+          jq -e --arg id "$ALABQRI_PREVIEW_D1_ID" '[.result[] | select(.uuid == $id)] | length == 1' d1-metadata.json >/dev/null
+          jq -e --arg id "$ALABQRI_PRODUCTION_D1_ID" '[.result[] | select(.uuid == $id)] | length == 1' d1-metadata.json >/dev/null
+          echo "Dedicated restore D1 identity verified; Preview and Production identities separately identified."
+
+      - name: Create restore-only Wrangler configuration
+        shell: bash
+        run: |
+          set -euo pipefail
+          node -e 'const fs=require("node:fs"); const cfg={name:"alabqri-isolated-d1-taxonomy-readonly-export",compatibility_date:"2026-12-09",account_id:process.env.CLOUDFLARE_ACCOUNT_ID,d1_databases:[{binding:"DB",database_name:process.env.ALABQRI_RESTORE_D1_NAME,database_id:process.env.ALABQRI_RESTORE_D1_ID}]}; fs.writeFileSync("/tmp/alabqri-isolated-d1.jsonc",JSON.stringify(cfg,null,2));'
+
+      - name: Export dedicated restore D1 without remote SQL writes
+        shell: bash
+        run: |
+          set -euo pipefail
+          npx --yes wrangler@4.170.0 d1 export "$ALABQRI_RESTORE_D1_NAME" --remote --config /tmp/alabqri-isolated-d1.jsonc --output ./isolated-d1-export.sql
+          test -s ./isolated-d1-export.sql
+          sha256sum ./isolated-d1-export.sql | tee isolated-d1-export.sha256
+
+      - name: Rehearse available migrations against local exported copy only
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import sqlite3, json, hashlib
+          from pathlib import Path
+
+          sql = Path("isolated-d1-export.sql").read_text(encoding="utf-8")
+          db = sqlite3.connect(":memory:")
+          db.execute("PRAGMA foreign_keys=ON")
+          db.executescript(sql)
+
+          def table_exists(name):
+              return db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (name,)).fetchone() is not None
+
+          if not table_exists("articles"):
+              raise SystemExit("STOP: exported restore D1 has no articles table; no migration executed")
+          article_count = db.execute("SELECT COUNT(*) FROM articles").fetchone()[0]
+          if article_count != 50:
+              raise SystemExit(f"STOP: expected 50 articles in isolated restore D1 export, found {article_count}; no migration executed")
+
+          taxonomy_tables = ["library_sections","library_specialties","library_content_types","library_article_classification"]
+          present = [t for t in taxonomy_tables if table_exists(t)]
+          if present:
+              raise SystemExit("STOP: taxonomy tables already exist in exported baseline: " + ", ".join(present) + "; no migration executed")
+
+          # The exported D1 snapshot is the baseline schema. Do not require a
+          # fictitious 0001 migration file: this workflow does not bootstrap a DB.
+          # 0005_dhikr_section_display_name is a historical display-label change
+          # superseded by the canonical label alignment in 0007.
+          # 0006_unified_article_publisher is a separate publisher/audit migration,
+          # not a taxonomy-index migration; 0002 creates the audit sink needed here.
+          # Execute only the seven verified taxonomy migrations below.
+          required = [
+              "migrations/0002_library_taxonomy_foundation.sql",
+              "migrations/0003_library_specialty_section_repair.sql",
+              "migrations/0004_library_classification_correction.sql",
+              "migrations/0007_library_eight_sections_alignment.sql",
+              "migrations/0008_library_ten_sections_extension.sql",
+              "migrations/0009_library_initial_article_section_mapping.sql",
+              "migrations/0010_article_37_critical_thinking_section_review.sql",
+          ]
+          expected_git_blob_sha = {
+              "migrations/0002_library_taxonomy_foundation.sql": "676d25e57db31ad5b05e83ef1729a84ff9e8d4af",
+              "migrations/0003_library_specialty_section_repair.sql": "839bf5e4d50200bb2a09260ebd731fc6e69e1525",
+              "migrations/0004_library_classification_correction.sql": "3319c13adb7eef5f0e067ceae8031366dec58c4d",
+              "migrations/0007_library_eight_sections_alignment.sql": "7d8de8496a23cb58dd343a52d61789e850bac083",
+              "migrations/0008_library_ten_sections_extension.sql": "5faf905be22e97d3a8e8e783300d99a455eb8fde",
+              "migrations/0009_library_initial_article_section_mapping.sql": "5f004949fb225a82aa98b11eb7c603a6f8cbdc63",
+              "migrations/0010_article_37_critical_thinking_section_review.sql": "b533fb81efda8246d91acb06fccac3271092ee50",
+          }
+          missing = [p for p in required if not Path(p).is_file()]
+          if missing:
+              raise SystemExit("STOP: verified taxonomy migration files missing: " + ", ".join(missing))
+
+          # Git blob object IDs above pin exact contents; verify them before execution.
+          import subprocess
+          for p in required:
+              blob = subprocess.check_output(["git", "hash-object", p], text=True).strip()
+              if blob != expected_git_blob_sha[p]:
+                  raise SystemExit(f"STOP: migration content hash mismatch for {p}: {blob}")
+          for p in required:
+              db.executescript(Path(p).read_text(encoding="utf-8-sig"))
+
+          result = {
+              "articles": db.execute("SELECT COUNT(*) FROM articles").fetchone()[0],
+              "sections": db.execute("SELECT COUNT(*) FROM library_sections").fetchone()[0],
+              "classifications": db.execute("SELECT COUNT(*) FROM library_article_classification").fetchone()[0],
+              "integrity": db.execute("PRAGMA integrity_check").fetchone()[0],
+              "foreign_key_violations": len(db.execute("PRAGMA foreign_key_check").fetchall()),
+              "migration_files_executed": required,
+            "migration_file_hashes_verified": True,
+              "execution_scope": "in-memory SQLite loaded from read-only export of dedicated restore D1; no remote SQL writes"
+          }
+          Path("migration-rehearsal-result.json").write_text(json.dumps(result,ensure_ascii=False,indent=2)+"
+",encoding="utf-8")
+          if result["integrity"] != "ok" or result["foreign_key_violations"] != 0:
+              raise SystemExit("FAIL: local rehearsal integrity gate failed")
+          if result["articles"] != 50 or result["sections"] != 10:
+              raise SystemExit("FAIL: local rehearsal expected 50 articles and 10 sections")
+          print(json.dumps(result,ensure_ascii=False,indent=2))
+          PY
+
+      - name: Upload sanitized rehearsal evidence only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: alabqri-isolated-d1-taxonomy-rehearsal-${{ github.run_id }}
+          if-no-files-found: warn
+          retention-days: 14
+          path: |
+            isolated-d1-export.sha256
+            migration-rehearsal-result.json
+
+      - name: State safety boundary
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo "## Safety boundary"
+            echo "- Cloudflare operation: metadata GET and remote D1 export only."
+            echo "- Full D1 export and raw Cloudflare metadata are not uploaded as artifacts."
+            echo "- All migration SQL is executed only in ephemeral in-memory SQLite after export."
+            echo "- No remote D1 SQL, DDL, migration, import, restore, update, or delete is executed."
+            echo "- Production and Preview are explicitly excluded as targets."
+            echo "- The exported D1 snapshot is the baseline; 0001 is not a required replay file."
+            echo "- The taxonomy rehearsal runs only verified migrations 0002, 0003, 0004, 0007, 0008, 0009, and 0010."
+            echo "- Historical 0005 display-label and 0006 publisher migrations are not taxonomy-chain prerequisites; 0007 supersedes the display label and 0002 creates the audit sink."
+            echo "- No PR merge or deployment is performed."
+          } >> "$GITHUB_STEP_SUMMARY"
