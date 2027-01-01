@@ -96,7 +96,7 @@ jobs:
                   raise RuntimeError("Safety stop: Cloudflare reports a remote database change")
               return result["results"]
 
-          objects = select("SELECT type, name, tbl_name, sql FROM sqlite_master WHERE type IN ('table','index','trigger','view') AND name NOT LIKE 'sqlite_%' ORDER BY CASE type WHEN 'table' THEN 0 WHEN 'view' THEN 1 WHEN 'index' THEN 2 ELSE 3 END, name")
+          objects = select("SELECT type, name, tbl_name, sql FROM sqlite_master WHERE type IN ('table','index','trigger','view') AND name NOT LIKE 'sqlite_%' AND substr(name,1,4) != '_cf_' ORDER BY CASE type WHEN 'table' THEN 0 WHEN 'view' THEN 1 WHEN 'index' THEN 2 ELSE 3 END, name")
           db = sqlite3.connect(":memory:")
           db.execute("PRAGMA foreign_keys=OFF")
           tables = [o for o in objects if o["type"] == "table" and o["sql"]]
