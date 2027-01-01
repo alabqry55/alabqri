@@ -256,7 +256,7 @@ export async function onRequest({request, env}) {
       const specialtyId = String(a.subSpecialty || "").trim();
       const contentTypeId = String(a.contentType || "").trim();
       const editorialStatus = String(a.editorialStatus || "pending_review");
-      const allowedEditorialStatuses = new Set(["pending_review","needs_editorial_review","needs_scientific_review","approved"]);
+      const allowedEditorialStatuses = new Set(["pending_review","needs_editorial_review","needs_scientific_review","needs_sharia_review","duplicate_or_title_review","approved"]);
       if (!allowedEditorialStatuses.has(editorialStatus)) return json({error:"حالة المراجعة المحددة غير معتمدة."},400);
       if (classificationAction === "set") {
         if (!sectionId || !contentTypeId) return json({error:"اختر القسم المعتمد ونوع المحتوى، أو اختر الاحتفاظ بالتصنيف الحالي أو إزالته صراحة."},400);
