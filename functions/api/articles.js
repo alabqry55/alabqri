@@ -268,6 +268,7 @@ export async function onRequest({request, env}) {
           if (!specialty) return json({error:"التخصص المختار لا يتبع القسم المحدد أو غير نشط."},400);
         }
       }
+      const existingClassification = await env.DB.prepare("SELECT article_id,primary_section_id,primary_specialty_id,content_type_id,editorial_status FROM library_article_classification WHERE article_id=?1").bind(String(a.id)).first();
       await env.DB.batch([
         env.DB.prepare(`INSERT INTO articles(id,title,category,date,excerpt,content,scheduled_at,tags_json,seo_title,seo_description,seo_keywords,canonical_url,og_image,updated_at)
           VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,CURRENT_TIMESTAMP)
@@ -287,7 +288,7 @@ export async function onRequest({request, env}) {
       const savedClassification = await env.DB.prepare("SELECT article_id,primary_section_id,primary_specialty_id,content_type_id,editorial_status FROM library_article_classification WHERE article_id=?1").bind(String(a.id)).first();
       const classificationVerified = classificationAction === "set"
         ? Boolean(savedClassification && savedClassification.article_id === String(a.id) && savedClassification.primary_section_id === sectionId && (savedClassification.primary_specialty_id || "") === specialtyId && savedClassification.content_type_id === contentTypeId && savedClassification.editorial_status === editorialStatus)
-        : classificationAction === "clear" ? !savedClassification : true;
+        : classificationAction === "clear" ? !savedClassification : JSON.stringify(savedClassification || null) === JSON.stringify(existingClassification || null);
       if (!classificationVerified) return json({error:"تم حفظ بيانات المقال لكن تعذر التحقق من سجل التصنيف؛ راجع السجل قبل إعادة المحاولة."},503);
       return json({ok:true,id:a.id,scheduledAt,verified:true,classificationVerified:true});
     }
