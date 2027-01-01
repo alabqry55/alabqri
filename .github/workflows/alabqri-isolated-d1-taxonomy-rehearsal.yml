@@ -71,8 +71,6 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          sudo apt-get update
-          sudo apt-get install -y sqlite3
           python3 - <<'PY'
           import sqlite3, json, hashlib
           from pathlib import Path
@@ -110,6 +108,8 @@ jobs:
               raise SystemExit("STOP: required migration files missing: " + ", ".join(missing))
 
           gaps = [p for p in ["migrations/0001_initial_schema.sql","migrations/0005_library_section_integrity.sql","migrations/0006_library_taxonomy_indexes.sql"] if not Path(p).is_file()]
+          if gaps:
+              raise SystemExit("INCOMPLETE: migration chain has missing files; refusing to execute a partial migration chain")
           for p in required:
               db.executescript(Path(p).read_text(encoding="utf-8-sig"))
 
@@ -127,12 +127,10 @@ jobs:
               raise SystemExit("FAIL: local rehearsal integrity gate failed")
           if result["articles"] != 50 or result["sections"] != 10:
               raise SystemExit("FAIL: local rehearsal expected 50 articles and 10 sections")
-          if gaps:
-              raise SystemExit("INCOMPLETE: migration chain has missing files; successful local SQL execution is not a complete migration-chain pass")
           print(json.dumps(result,ensure_ascii=False,indent=2))
           PY
 
-      - name: Upload read-only export and rehearsal evidence
+      - name: Upload sanitized rehearsal evidence only
         if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -140,8 +138,6 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
           path: |
-            d1-metadata.json
-            isolated-d1-export.sql
             isolated-d1-export.sha256
             migration-rehearsal-result.json
 
@@ -152,6 +148,7 @@ jobs:
           {
             echo "## Safety boundary"
             echo "- Cloudflare operation: metadata GET and remote D1 export only."
+            echo "- Full D1 export and raw Cloudflare metadata are not uploaded as artifacts."
             echo "- All migration SQL is executed only in ephemeral in-memory SQLite after export."
             echo "- No remote D1 SQL, DDL, migration, import, restore, update, or delete is executed."
             echo "- Production and Preview are explicitly excluded as targets."
