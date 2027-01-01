@@ -74,7 +74,7 @@ jobs:
           headers = {"Authorization": f"Bearer {token}", "Content-Type": "application/json"}
 
           def select(sql):
-              if not re.fullmatch(r"\\s*SELECT\\b[^;]*", sql, flags=re.IGNORECASE | re.DOTALL):
+              if not re.fullmatch(r"\s*SELECT\b[^;]*", sql, flags=re.IGNORECASE | re.DOTALL):
                   raise RuntimeError("Safety stop: exactly one SELECT statement without semicolons is permitted")
               request = urllib.request.Request(
                   endpoint,
