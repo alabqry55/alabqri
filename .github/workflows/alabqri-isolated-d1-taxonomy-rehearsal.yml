@@ -59,13 +59,72 @@ jobs:
           set -euo pipefail
           node -e 'const fs=require("node:fs"); const cfg={name:"alabqri-isolated-d1-taxonomy-readonly-export",compatibility_date:"2026-12-09",account_id:process.env.CLOUDFLARE_ACCOUNT_ID,d1_databases:[{binding:"DB",database_name:process.env.ALABQRI_RESTORE_D1_NAME,database_id:process.env.ALABQRI_RESTORE_D1_ID}]}; fs.writeFileSync("/tmp/alabqri-isolated-d1.jsonc",JSON.stringify(cfg,null,2));'
 
-      - name: Export dedicated restore D1 without remote SQL writes
+      - name: Read isolated restore D1 using SELECT-only API and build ephemeral SQLite snapshot
         shell: bash
         run: |
           set -euo pipefail
-          npx --yes wrangler@4.170.0 d1 export "$ALABQRI_RESTORE_D1_NAME" --remote --config /tmp/alabqri-isolated-d1.jsonc --output ./isolated-d1-export.sql
-          test -s ./isolated-d1-export.sql
-          sha256sum ./isolated-d1-export.sql | tee isolated-d1-export.sha256
+          python3 - <<'PY'
+          import os, json, sqlite3, urllib.request, urllib.error, re
+          from pathlib import Path
+
+          account = os.environ["CLOUDFLARE_ACCOUNT_ID"]
+          database = os.environ["ALABQRI_RESTORE_D1_ID"]
+          token = os.environ["CLOUDFLARE_API_TOKEN"]
+          endpoint = f"https://api.cloudflare.com/client/v4/accounts/{account}/d1/database/{database}/query"
+          headers = {"Authorization": f"Bearer {token}", "Content-Type": "application/json"}
+
+          def select(sql):
+              if not re.fullmatch(r"\\s*SELECT\\b[^;]*", sql, flags=re.IGNORECASE | re.DOTALL):
+                  raise RuntimeError("Safety stop: exactly one SELECT statement without semicolons is permitted")
+              request = urllib.request.Request(
+                  endpoint,
+                  data=json.dumps({"sql": sql}).encode("utf-8"),
+                  headers=headers,
+                  method="POST",
+              )
+              try:
+                  with urllib.request.urlopen(request, timeout=90) as response:
+                      payload = json.loads(response.read().decode("utf-8"))
+              except urllib.error.HTTPError as exc:
+                  raise RuntimeError(f"D1 read query HTTP failure: {exc.code}") from exc
+              if not payload.get("success"):
+                  raise RuntimeError("D1 read query failed: " + json.dumps(payload.get("errors", [])))
+              result = payload["result"][0]
+              meta = result.get("meta", {})
+              if meta.get("rows_written", 0) != 0 or meta.get("changed_db", False):
+                  raise RuntimeError("Safety stop: Cloudflare reports a remote database change")
+              return result["results"]
+
+          objects = select("SELECT type, name, tbl_name, sql FROM sqlite_master WHERE type IN ('table','index','trigger','view') AND name NOT LIKE 'sqlite_%' ORDER BY CASE type WHEN 'table' THEN 0 WHEN 'view' THEN 1 WHEN 'index' THEN 2 ELSE 3 END, name")
+          db = sqlite3.connect(":memory:")
+          db.execute("PRAGMA foreign_keys=OFF")
+          tables = [o for o in objects if o["type"] == "table" and o["sql"]]
+          for obj in tables:
+              db.execute(obj["sql"])
+          for obj in tables:
+              name = obj["name"].replace('"', '""')
+              offset = 0
+              while True:
+                  rows = select(f'SELECT * FROM "{name}" LIMIT 500 OFFSET {offset}')
+                  if not rows:
+                      break
+                  columns = list(rows[0].keys())
+                  quoted = ",".join('"' + c.replace('"','""') + '"' for c in columns)
+                  placeholders = ",".join("?" for _ in columns)
+                  values = [[row.get(c) for c in columns] for row in rows]
+                  db.executemany(f'INSERT INTO "{name}" ({quoted}) VALUES ({placeholders})', values)
+                  offset += len(rows)
+                  if len(rows) < 500:
+                      break
+          for obj in objects:
+              if obj["type"] in ("index","view","trigger") and obj["sql"]:
+                  db.execute(obj["sql"])
+          db.execute("PRAGMA foreign_keys=ON")
+          dump = "\n".join(db.iterdump()) + "\n"
+          Path("isolated-d1-export.sql").write_text(dump, encoding="utf-8")
+          Path("isolated-d1-export.sha256").write_text(__import__("hashlib").sha256(dump.encode()).hexdigest() + "\n", encoding="utf-8")
+          print(json.dumps({"snapshot_method":"Cloudflare D1 REST query API; SELECT statements only","tables_read":len(tables),"snapshot_sha256":__import__("hashlib").sha256(dump.encode()).hexdigest(),"remote_write_statements":0},indent=2))
+          PY
 
       - name: Rehearse available migrations against local exported copy only
         shell: bash
