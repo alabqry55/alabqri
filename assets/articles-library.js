@@ -79,13 +79,13 @@
     .abq-library-section>span:first-child{font-size:1.35rem}
     .abq-library-section:focus-visible,.abq-admin-button:focus-visible,.abq-editor-action:focus-visible{outline:3px solid #b88a2b;outline-offset:3px}
     .abq-admin-bar{display:flex;align-items:stretch;gap:.65rem;flex-wrap:wrap;padding:.85rem;border:1px solid #d9e3dc;border-radius:16px;background:#fbfcfa}
-    .abq-admin-trigger-pair{display:flex;align-items:stretch;gap:.65rem;flex-wrap:wrap;margin:.85rem 0;direction:rtl}
+    .abq-admin-trigger-pair{position:relative;display:flex;align-items:stretch;gap:.65rem;flex-wrap:wrap;margin:.85rem 0;direction:rtl}
     .abq-admin-trigger-pair>*{flex:0 1 auto}
     @media(max-width:560px){.abq-admin-trigger-pair>*{flex:1 1 100%;width:100%}}
     .abq-admin-button,.abq-editor-action{padding:.75rem 1rem;border:1px solid #b88a2b;border-radius:12px;background:#fff;color:#173b2d;font:inherit;font-weight:700;cursor:pointer}
     .abq-admin-button-primary,.abq-editor-action-primary{background:#173b2d;color:#fff;border-color:#173b2d}
     .abq-admin-button-danger{border-color:#e2b8b8;color:#9f2727}
-    .abq-admin-login{margin:1rem 0;padding:1.25rem;border:1px solid #d9e3dc;border-right:4px solid #b88a2b;border-radius:18px;background:linear-gradient(135deg,#fbfcfa,#f5f8f5);color:#24352d;text-align:center}
+    .abq-admin-login{position:fixed;z-index:9999;top:0;left:0;flex:0 1 auto;width:min(360px,calc(100vw - 24px));max-width:calc(100vw - 24px);box-sizing:border-box;margin:0;padding:.75rem;border:1px solid #d9e3dc;border-right:4px solid #b88a2b;border-radius:14px;background:linear-gradient(135deg,#fbfcfa,#f5f8f5);color:#24352d;text-align:center;box-shadow:0 10px 28px #0f172a24}
     .abq-admin-login[hidden]{display:none}
     .abq-admin-login-icon{display:grid;place-items:center;width:56px;height:56px;margin:0 auto .65rem;border-radius:50%;background:#e9f0eb;font-size:1.6rem}
     .abq-admin-login h3,.abq-editor-section-title{margin:.35rem 0 .6rem;color:#173b2d;line-height:1.7}
@@ -781,7 +781,6 @@
         // Owner authorization is verified server-side through the signed GitHub OAuth session.
         let adminAuthenticated = Boolean(initiallyAdmin);
         let adminMode = false;
-        const adminBar = el("div", "abq-admin-bar");
         const adminButton = el("button", "abq-admin-button", "تفعيل أدوات الإدارة");
         adminButton.type = "button";
         const addButton = el("button", "abq-admin-button abq-admin-button-primary", "إضافة مقال أو بحث");
@@ -810,11 +809,8 @@
         });
         addButton.hidden = !initiallyAdmin;
         if (initiallyAdmin) { adminMode = true; adminButton.textContent = "وضع الإدارة مفعّل"; }
-        adminBar.style.gridTemplateColumns = "1fr";
-        adminBar.append(adminButton, addButton, logoutButton);
-        root.appendChild(adminBar);
-
-        // Keep the activation control beside the existing article-admin entry point.
+        // Keep all owner controls in the same visual group beside the existing entry point.
+        // In RTL layout, the add/logout controls follow the activation control toward its left.
         const adminTriggerPair = document.createElement("div");
         adminTriggerPair.className = "abq-admin-trigger-pair";
         adminTriggerPair.setAttribute("role", "group");
@@ -831,7 +827,7 @@
           );
           if (!trigger || trigger.parentElement === adminTriggerPair) return Boolean(trigger);
           trigger.parentNode.insertBefore(adminTriggerPair, trigger);
-          adminTriggerPair.append(trigger, adminButton);
+          adminTriggerPair.append(trigger, adminButton, addButton, logoutButton);
           return true;
         }
         if (!placeAdminActivationButton()) {
@@ -974,7 +970,8 @@
         closeLoginButton.addEventListener("click", () => { loginPanel.hidden = true; });
         loginActions.append(githubLoginButton, closeLoginButton);
         loginPanel.appendChild(loginActions);
-        root.appendChild(loginPanel);
+        // Render the compact sign-in panel in the viewport layer to avoid clipping by the hero container.
+        document.body.appendChild(loginPanel);
 
         const editForm = el("form", "abq-article-card abq-editor-form");
         editForm.hidden = true;
@@ -1019,6 +1016,66 @@
         });
         editCategory.classList.add("abq-editor-control");
         editCategoryWrap.appendChild(editCategory);
+        const textField = (labelText, name, value="", maxLength=240) => {
+          const wrap = el("label", "abq-editor-field");
+          wrap.appendChild(el("span", "", labelText));
+          const input = el("input");
+          input.name = name; input.value = value || ""; input.maxLength = maxLength;
+          input.className = "abq-editor-control";
+          wrap.appendChild(input); return wrap;
+        };
+        const selectField = (labelText, name, options) => {
+          const wrap = el("label", "abq-editor-field");
+          wrap.appendChild(el("span", "", labelText));
+          const select = el("select"); select.name = name; select.className = "abq-editor-control";
+          const empty = el("option", "", "اختر من القائمة"); empty.value = ""; select.appendChild(empty);
+          options.forEach(item => { const option=el("option","",item.label); option.value=item.value; select.appendChild(option); });
+          wrap.appendChild(select); return wrap;
+        };
+        const sectionIdField = selectField("معرّف القسم المعتمد","sectionId",[]);
+        const specialtyField = selectField("التخصص الفرعي (اختياري)","subSpecialty",[]);
+        const contentTypeField = selectField("نوع المحتوى","contentType",[]);
+        const classificationActionField = selectField("إجراء التصنيف","classificationAction",[
+          {value:"set",label:"تعيين / تحديث التصنيف"},{value:"keep",label:"الاحتفاظ بالتصنيف الحالي دون تغيير"},{value:"clear",label:"إزالة التصنيف صراحة"}
+        ]);
+        const editorialStatusField = selectField("حالة المراجعة","editorialStatus",[
+          {value:"pending_review",label:"بانتظار المراجعة"},{value:"needs_editorial_review",label:"يحتاج مراجعة تحريرية"},{value:"needs_scientific_review",label:"يحتاج مراجعة علمية"},{value:"needs_sharia_review",label:"يحتاج مراجعة شرعية"},{value:"duplicate_or_title_review",label:"مراجعة تكرار أو عنوان"},{value:"approved",label:"معتمد"}
+        ]);
+        const taxonomyStatus = el("p","abq-editor-section-help","جارٍ تحميل الأقسام والتخصصات وأنواع المحتوى من قاعدة بيانات المكتبة...");
+        function fillTaxonomySelect(select, rows, placeholder, selectedValue="") {
+          select.replaceChildren();
+          const blank=el("option","",placeholder); blank.value=""; select.appendChild(blank);
+          (rows||[]).filter(row=>row.active!==0).forEach(row=>{
+            const option=el("option","",row.name); option.value=row.id; select.appendChild(option);
+          });
+          select.value=selectedValue || "";
+        }
+        let libraryTaxonomy = null;
+        async function loadLibraryTaxonomy() {
+          taxonomyStatus.textContent="جارٍ تحميل التصنيفات المعتمدة...";
+          try {
+            const response=await fetch("/api/library/taxonomy",{headers:{"Accept":"application/json"},credentials:"same-origin",cache:"no-store"});
+            const data=await response.json().catch(()=>({}));
+            if(!response.ok || !data.available) throw new Error(data.code==="TAXONOMY_NOT_INSTALLED" ? "جداول التصنيفات غير مثبتة في قاعدة البيانات؛ يلزم اعتماد مهاجرات التصنيفات أولًا." : (data.error || "تعذر تحميل التصنيفات المعتمدة."));
+            libraryTaxonomy=data;
+            saveButton.disabled=false;
+            fillTaxonomySelect(sectionIdField.querySelector("select"),data.sections,"اختر القسم");
+            fillTaxonomySelect(contentTypeField.querySelector("select"),data.contentTypes,"اختر نوع المحتوى");
+            fillTaxonomySelect(specialtyField.querySelector("select"),[],"دون تخصص فرعي");
+            taxonomyStatus.textContent="تم تحميل "+data.sections.length+" أقسام و"+data.specialties.length+" تخصصات و"+data.contentTypes.length+" أنواع محتوى.";
+          } catch(error) {
+            libraryTaxonomy=null;
+            saveButton.disabled=true;
+            taxonomyStatus.textContent=(error.message || "تعذر تحميل قوائم التصنيف.")+" — الحفظ متوقف حتى نجاح تحميل التصنيفات.";
+          }
+          return Boolean(libraryTaxonomy);
+        }
+        function refreshSpecialties(selected="") {
+          const sectionId=sectionIdField.querySelector("select").value;
+          const rows=(libraryTaxonomy?.specialties||[]).filter(item=>String(item.primary_section_id||"")===sectionId);
+          fillTaxonomySelect(specialtyField.querySelector("select"),rows,"دون تخصص فرعي",selected);
+        }
+        sectionIdField.querySelector("select").addEventListener("change",()=>refreshSpecialties());
         const scheduleWrap = el("label");
         scheduleWrap.style.cssText = "display:block;margin:.7rem 0;font-weight:700";
         scheduleWrap.appendChild(el("span", "", "موعد النشر المجدول (بتوقيت جهازك / القاهرة)"));
@@ -1032,6 +1089,12 @@
           el("p", "abq-editor-section-help", "حدد عنوانًا واضحًا واختر القسم الرئيسي الأنسب للمادة."),
           field("عنوان المقال أو البحث","title",""),
           editCategoryWrap,
+          sectionIdField,
+          specialtyField,
+          contentTypeField,
+          taxonomyStatus,
+          classificationActionField,
+          editorialStatusField,
           el("h4", "abq-editor-section-title", "ثانيًا: بيانات النشر"),
           el("p", "abq-editor-section-help", "احتفظ بتاريخ المادة الأصلي، واستخدم موعد الجدولة فقط إذا أردت نشرها لاحقًا."),
           field("التاريخ الأصلي الظاهر للمقال (لا يتغير تلقائيًا)","date",""),
@@ -1066,12 +1129,22 @@
           adminStatus.textContent = message;
           editorStatus.textContent = message;
         }
+        function positionAdminLoginPanel() {
+          const anchor = adminButton.getBoundingClientRect();
+          const panelWidth = Math.min(360, window.innerWidth - 24);
+          const left = Math.max(12, Math.min(anchor.left, window.innerWidth - panelWidth - 12));
+          const top = Math.min(anchor.bottom + 8, window.innerHeight - 220);
+          loginPanel.style.left = left + "px";
+          loginPanel.style.top = Math.max(12, top) + "px";
+        }
         function showAdminLogin() {
           loginPanel.hidden = false;
           editForm.hidden = true;
           draftsPanel.hidden = true;
-          loginPanel.scrollIntoView({behavior:"smooth",block:"center"});
+          positionAdminLoginPanel();
         }
+        window.addEventListener("resize", () => { if (!loginPanel.hidden) positionAdminLoginPanel(); });
+        window.addEventListener("scroll", () => { if (!loginPanel.hidden) positionAdminLoginPanel(); }, {passive:true});
         root.appendChild(adminStatus);
         root.appendChild(editForm);
 
@@ -1088,6 +1161,11 @@
           editForm.elements.id.value = article.id;
           editForm.elements.title.value = article.title || "";
           editCategory.value = article.category || "موضوعات معرفية";
+          sectionIdField.querySelector("select").value = article.primary_section_id || article.section_id || "";
+          refreshSpecialties(article.primary_specialty_id || article.sub_specialty || "");
+          contentTypeField.querySelector("select").value = article.content_type_id || article.content_type || "";
+          editorialStatusField.querySelector("select").value = article.editorial_status || "pending_review";
+          classificationActionField.querySelector("select").value = "set";
           editForm.elements.date.value = article.date || "";
           editForm.elements.scheduledAt.value = toLocalDateTime(article.scheduled_at || article.scheduledAt || "");
           editForm.elements.excerpt.value = article.excerpt || "";
@@ -1111,6 +1189,11 @@
           editForm.reset();
           editForm.elements.id.value = "article-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2,8);
           editCategory.value = "موضوعات معرفية";
+          sectionIdField.querySelector("select").value = "";
+          refreshSpecialties();
+          contentTypeField.querySelector("select").value = "";
+          editorialStatusField.querySelector("select").value = "pending_review";
+          classificationActionField.querySelector("select").value = "set";
           editTitle.textContent = "إضافة مقال أو بحث";
           editForm.elements.title.required = true;
           editForm.elements.date.required = true;
@@ -1129,6 +1212,8 @@
             const response = await fetch("/api/articles", {headers:{"Accept":"application/json"},credentials:"same-origin",cache:"no-store"});
             const data = await response.json().catch(()=>({}));
             if (!response.ok || !Array.isArray(data.articles) || !data.admin) throw new Error(data.fallback ? "نسخة المعاينة لا تتصل بقاعدة D1 عبر binding باسم DB؛ لم يتم حفظ أو تغيير أي مقال." : (data.error || "تعذر تحميل المقالات المجدولة."));
+            const taxonomyLoaded = await loadLibraryTaxonomy();
+            if (!taxonomyLoaded) saveButton.disabled = true;
             adminAuthenticated = true; articles = filterUniqueArticles(data.articles); adminMode = true;
             draftsPanel.hidden = false;
             addButton.hidden = false; logoutButton.hidden = false; adminWorkspace.hidden = false; render();
@@ -1140,6 +1225,7 @@
         editForm.addEventListener("submit", async event => {
           event.preventDefault();
           if (!adminAuthenticated) { editorStatus.textContent = "سجّل الدخول بحساب GitHub المالك أولًا."; return; }
+          if (!libraryTaxonomy) { editorStatus.textContent = "لا يمكن الحفظ قبل تحميل التصنيفات بنجاح؛ أعد تفعيل لوحة الإدارة."; return; }
           if (editForm.elements.scheduledAt.value && (Number.isNaN(new Date(editForm.elements.scheduledAt.value).getTime()) || new Date(editForm.elements.scheduledAt.value).getTime() <= Date.now())) {
             editorStatus.textContent = "موعد النشر المحدد غير صالح أو ليس في المستقبل. اتركه فارغًا للنشر الفوري أو اختر موعدًا لاحقًا.";
             return;
@@ -1151,6 +1237,11 @@
             id: editForm.elements.id.value,
             title: editForm.elements.title.value.trim(),
             category: editCategory.value,
+            sectionId: sectionIdField.querySelector("select").value,
+            subSpecialty: specialtyField.querySelector("select").value,
+            contentType: contentTypeField.querySelector("select").value,
+            classificationAction: classificationActionField.querySelector("select").value,
+            editorialStatus: editorialStatusField.querySelector("select").value,
             date: editForm.elements.date.value.trim(),
             excerpt: editForm.elements.excerpt.value.trim(),
             content: editForm.elements.content.value,

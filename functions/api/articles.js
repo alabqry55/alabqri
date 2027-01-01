@@ -174,6 +174,15 @@ export async function onRequest({request, env}) {
           allResults = oldest.results || [];
         }
       }
+      const taxonomyTableCheck = await env.DB.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='library_article_classification'").all();
+      if ((taxonomyTableCheck.results || []).length) {
+        const classificationRows = await env.DB.prepare("SELECT article_id,primary_section_id,primary_specialty_id,content_type_id,editorial_status FROM library_article_classification").all();
+        const classificationById = new Map((classificationRows.results || []).map(row => [String(row.article_id),row]));
+        allResults = allResults.map(article => {
+          const classification = classificationById.get(String(article.id));
+          return classification ? {...article,primary_section_id:classification.primary_section_id,primary_specialty_id:classification.primary_specialty_id,content_type_id:classification.content_type_id,editorial_status:classification.editorial_status} : article;
+        });
+      }
       // Filter public output only after retaining the full row set for canonical matching.
       // Otherwise a future-dated canonical article could accidentally reappear via fallback.
       const now = Date.now();
@@ -237,11 +246,38 @@ export async function onRequest({request, env}) {
       if (duplicate) return json({error:"يوجد مقال آخر بالعنوان نفسه. عدّل المقال الموجود بدل إنشاء نسخة مكررة.", duplicateId:duplicate.id},409);
       const canonicalDuplicate = canonicalArticles.find(item => item.id !== String(a.id) && normalizeTitle(item.title) === normalizedNewTitle);
       if (canonicalDuplicate) return json({error:"العنوان موجود بالفعل ضمن المقالات المرجعية؛ راجع المقال الحالي بدل تكراره.", duplicateId:canonicalDuplicate.id},409);
+      const taxonomyTables = await env.DB.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name IN ('library_sections','library_specialties','library_content_types','library_article_classification')").all();
+      const taxonomyNames = new Set((taxonomyTables.results || []).map(row => String(row.name)));
+      const taxonomyReady = ["library_sections","library_specialties","library_content_types","library_article_classification"].every(name => taxonomyNames.has(name));
+      if (!taxonomyReady) return json({error:"تعذر تحميل بنية التصنيفات أو أنها غير مثبتة؛ أُوقف الحفظ دون تغيير المقال."},503);
+      const classificationAction = String(a.classificationAction || "set");
+      if (!["set","keep","clear"].includes(classificationAction)) return json({error:"إجراء التصنيف غير صالح."},400);
+      const sectionId = String(a.sectionId || "").trim();
+      const specialtyId = String(a.subSpecialty || "").trim();
+      const contentTypeId = String(a.contentType || "").trim();
+      const editorialStatus = String(a.editorialStatus || "pending_review");
+      const allowedEditorialStatuses = new Set(["pending_review","needs_editorial_review","needs_scientific_review","needs_sharia_review","duplicate_or_title_review","approved"]);
+      if (!allowedEditorialStatuses.has(editorialStatus)) return json({error:"حالة المراجعة المحددة غير معتمدة."},400);
+      if (classificationAction === "set") {
+        if (!sectionId || !contentTypeId) return json({error:"اختر القسم المعتمد ونوع المحتوى، أو اختر الاحتفاظ بالتصنيف الحالي أو إزالته صراحة."},400);
+        const section = await env.DB.prepare("SELECT id FROM library_sections WHERE id=?1 AND active=1").bind(sectionId).first();
+        const type = await env.DB.prepare("SELECT id FROM library_content_types WHERE id=?1 AND active=1").bind(contentTypeId).first();
+        if (!section || !type) return json({error:"القسم أو نوع المحتوى غير موجود أو غير نشط."},400);
+        if (specialtyId) {
+          const specialty = await env.DB.prepare("SELECT id FROM library_specialties WHERE id=?1 AND primary_section_id=?2 AND active=1").bind(specialtyId,sectionId).first();
+          if (!specialty) return json({error:"التخصص المختار لا يتبع القسم المحدد أو غير نشط."},400);
+        }
+      }
+      const existingClassification = await env.DB.prepare("SELECT article_id,primary_section_id,primary_specialty_id,content_type_id,editorial_status FROM library_article_classification WHERE article_id=?1").bind(String(a.id)).first();
       await env.DB.batch([
         env.DB.prepare(`INSERT INTO articles(id,title,category,date,excerpt,content,scheduled_at,tags_json,seo_title,seo_description,seo_keywords,canonical_url,og_image,updated_at)
           VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,CURRENT_TIMESTAMP)
           ON CONFLICT(id) DO UPDATE SET title=excluded.title,category=excluded.category,date=excluded.date,excerpt=excluded.excerpt,content=excluded.content,scheduled_at=excluded.scheduled_at,tags_json=excluded.tags_json,seo_title=excluded.seo_title,seo_description=excluded.seo_description,seo_keywords=excluded.seo_keywords,canonical_url=excluded.canonical_url,og_image=excluded.og_image,updated_at=CURRENT_TIMESTAMP`)
           .bind(String(a.id),a.title.trim(),a.category,a.date,a.excerpt,a.content,scheduledAt,JSON.stringify(metadata.tags),metadata.seoTitle,metadata.seoDescription,metadata.seoKeywords,metadata.canonicalUrl,metadata.ogImage),
+        ...(classificationAction === "set" ? [env.DB.prepare(`INSERT INTO library_article_classification(article_id,primary_section_id,primary_specialty_id,content_type_id,editorial_status,updated_at)
+          VALUES(?1,?2,?3,?4,?5,CURRENT_TIMESTAMP)
+          ON CONFLICT(article_id) DO UPDATE SET primary_section_id=excluded.primary_section_id,primary_specialty_id=excluded.primary_specialty_id,content_type_id=excluded.content_type_id,editorial_status=excluded.editorial_status,updated_at=CURRENT_TIMESTAMP`)
+          .bind(String(a.id),sectionId,specialtyId||null,contentTypeId,editorialStatus)] : classificationAction === "clear" ? [env.DB.prepare("DELETE FROM library_article_classification WHERE article_id=?1").bind(String(a.id))] : []),
         env.DB.prepare("INSERT INTO article_admin_audit(actor,action,article_id,details) VALUES(?1,?2,?3,?4)")
           .bind(ownerSession.login,scheduledAt ? "schedule_or_update" : "publish_or_update",String(a.id),String(scheduledAt || "published").slice(0,500))
       ]);
@@ -249,7 +285,12 @@ export async function onRequest({request, env}) {
       if (!saved || saved.title !== a.title.trim() || saved.category !== a.category || saved.date !== a.date || saved.excerpt !== a.excerpt || saved.content !== a.content || (saved.scheduled_at || null) !== scheduledAt || saved.tags_json !== JSON.stringify(metadata.tags) || saved.seo_title !== metadata.seoTitle || saved.seo_description !== metadata.seoDescription || saved.seo_keywords !== metadata.seoKeywords || (saved.canonical_url || "") !== metadata.canonicalUrl || (saved.og_image || "") !== metadata.ogImage) {
         return json({error:"Article save could not be verified in D1."},503);
       }
-      return json({ok:true,id:a.id,scheduledAt,verified:true});
+      const savedClassification = await env.DB.prepare("SELECT article_id,primary_section_id,primary_specialty_id,content_type_id,editorial_status FROM library_article_classification WHERE article_id=?1").bind(String(a.id)).first();
+      const classificationVerified = classificationAction === "set"
+        ? Boolean(savedClassification && savedClassification.article_id === String(a.id) && savedClassification.primary_section_id === sectionId && (savedClassification.primary_specialty_id || "") === specialtyId && savedClassification.content_type_id === contentTypeId && savedClassification.editorial_status === editorialStatus)
+        : classificationAction === "clear" ? !savedClassification : JSON.stringify(savedClassification || null) === JSON.stringify(existingClassification || null);
+      if (!classificationVerified) return json({error:"تم حفظ بيانات المقال لكن تعذر التحقق من سجل التصنيف؛ راجع السجل قبل إعادة المحاولة."},503);
+      return json({ok:true,id:a.id,scheduledAt,verified:true,classificationVerified:true});
     }
     if (body.action === "saveMany" || body.action === "seedSchedule") {
       const incoming = body.action === "seedSchedule" ? scheduledArticles : body.articles;

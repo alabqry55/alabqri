@@ -22,11 +22,13 @@ test("library UI exposes section, specialty, and content-type filters", () => {
   assert.ok(ui.includes("String(item.primary_section_id) === selectedSectionId"));
 });
 
-test("library UI uses classification metadata without exposing editorial workflow fields", () => {
+test("library admin editor reads the stored editorial status without reducing it to a boolean", () => {
   assert.ok(ui.includes("primary_section_id"));
   assert.ok(ui.includes("primary_specialty_id"));
   assert.ok(ui.includes("content_type_id"));
-  assert.equal(ui.includes("editorial_status"), false);
+  assert.ok(ui.includes("article.editorial_status"));
+  assert.ok(ui.includes('value:"needs_editorial_review"'));
+  assert.ok(ui.includes('value:"needs_scientific_review"'));
 });
 
 test("section display normalization does not mutate the stored taxonomy value", () => {
@@ -104,4 +106,16 @@ test("article editor gives structured guidance and fallback keeps the owner sign
   assert.ok(ui.includes("إعادة محاولة تحميل المقالات"));
   assert.ok(ui.includes("هذه مشكلة في تحميل المحتوى العام"));
   assert.equal(ui.includes("abq-library-fallback-title"), false);
+});
+
+
+test("article editor models all review states and explicit taxonomy actions", () => {
+  for (const value of ["pending_review","needs_editorial_review","needs_scientific_review","needs_sharia_review","duplicate_or_title_review","approved"]) {
+    assert.ok(ui.includes('value:"' + value + '"'), "missing editorial status: " + value);
+  }
+  for (const value of ['value:"set"','value:"keep"','value:"clear"']) {
+    assert.ok(ui.includes(value), "missing explicit classification action: " + value);
+  }
+  assert.equal(ui.includes("scientificClassification"), false, "unsupported scientific classification field must not be sent");
+  assert.ok(ui.includes("if (!libraryTaxonomy)"), "save must be blocked when taxonomy is unavailable");
 });
