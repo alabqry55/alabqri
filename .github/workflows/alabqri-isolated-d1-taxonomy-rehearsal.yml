@@ -64,7 +64,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 - <<'PY'
-          import os, json, sqlite3, requests
+          import os, json, sqlite3, urllib.request, urllib.error, re
           from pathlib import Path
 
           account = os.environ["CLOUDFLARE_ACCOUNT_ID"]
@@ -74,14 +74,26 @@ jobs:
           headers = {"Authorization": f"Bearer {token}", "Content-Type": "application/json"}
 
           def select(sql):
-              if not sql.lstrip().upper().startswith("SELECT"):
-                  raise RuntimeError("Safety stop: only SELECT statements are permitted")
-              response = requests.post(endpoint, headers=headers, json={"sql": sql}, timeout=90)
-              response.raise_for_status()
-              payload = response.json()
+              if not re.fullmatch(r"\\s*SELECT\\b[^;]*", sql, flags=re.IGNORECASE | re.DOTALL):
+                  raise RuntimeError("Safety stop: exactly one SELECT statement without semicolons is permitted")
+              request = urllib.request.Request(
+                  endpoint,
+                  data=json.dumps({"sql": sql}).encode("utf-8"),
+                  headers=headers,
+                  method="POST",
+              )
+              try:
+                  with urllib.request.urlopen(request, timeout=90) as response:
+                      payload = json.loads(response.read().decode("utf-8"))
+              except urllib.error.HTTPError as exc:
+                  raise RuntimeError(f"D1 read query HTTP failure: {exc.code}") from exc
               if not payload.get("success"):
                   raise RuntimeError("D1 read query failed: " + json.dumps(payload.get("errors", [])))
-              return payload["result"][0]["results"]
+              result = payload["result"][0]
+              meta = result.get("meta", {})
+              if meta.get("rows_written", 0) != 0 or meta.get("changed_db", False):
+                  raise RuntimeError("Safety stop: Cloudflare reports a remote database change")
+              return result["results"]
 
           objects = select("SELECT type, name, tbl_name, sql FROM sqlite_master WHERE type IN ('table','index','trigger','view') AND name NOT LIKE 'sqlite_%' ORDER BY CASE type WHEN 'table' THEN 0 WHEN 'view' THEN 1 WHEN 'index' THEN 2 ELSE 3 END, name")
           db = sqlite3.connect(":memory:")
