@@ -110,7 +110,7 @@ jobs:
               "migrations/0009_library_initial_article_section_mapping.sql",
               "migrations/0010_article_37_critical_thinking_section_review.sql",
           ]
-          expected_sha256 = {
+          expected_git_blob_sha = {
               "migrations/0002_library_taxonomy_foundation.sql": "676d25e57db31ad5b05e83ef1729a84ff9e8d4af",
               "migrations/0003_library_specialty_section_repair.sql": "839bf5e4d50200bb2a09260ebd731fc6e69e1525",
               "migrations/0004_library_classification_correction.sql": "3319c13adb7eef5f0e067ceae8031366dec58c4d",
@@ -123,11 +123,11 @@ jobs:
           if missing:
               raise SystemExit("STOP: verified taxonomy migration files missing: " + ", ".join(missing))
 
-          # Git blob SHAs above pin exact contents; verify them before execution.
+          # Git blob object IDs above pin exact contents; verify them before execution.
           import subprocess
           for p in required:
               blob = subprocess.check_output(["git", "hash-object", p], text=True).strip()
-              if blob != expected_sha256[p]:
+              if blob != expected_git_blob_sha[p]:
                   raise SystemExit(f"STOP: migration content hash mismatch for {p}: {blob}")
           for p in required:
               db.executescript(Path(p).read_text(encoding="utf-8-sig"))
@@ -138,10 +138,12 @@ jobs:
               "classifications": db.execute("SELECT COUNT(*) FROM library_article_classification").fetchone()[0],
               "integrity": db.execute("PRAGMA integrity_check").fetchone()[0],
               "foreign_key_violations": len(db.execute("PRAGMA foreign_key_check").fetchall()),
-              "migration_files_executed": required,\n            "migration_file_hashes_verified": True,
+              "migration_files_executed": required,
+            "migration_file_hashes_verified": True,
               "execution_scope": "in-memory SQLite loaded from read-only export of dedicated restore D1; no remote SQL writes"
           }
-          Path("migration-rehearsal-result.json").write_text(json.dumps(result,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
+          Path("migration-rehearsal-result.json").write_text(json.dumps(result,ensure_ascii=False,indent=2)+"
+",encoding="utf-8")
           if result["integrity"] != "ok" or result["foreign_key_violations"] != 0:
               raise SystemExit("FAIL: local rehearsal integrity gate failed")
           if result["articles"] != 50 or result["sections"] != 10:
@@ -171,6 +173,8 @@ jobs:
             echo "- All migration SQL is executed only in ephemeral in-memory SQLite after export."
             echo "- No remote D1 SQL, DDL, migration, import, restore, update, or delete is executed."
             echo "- Production and Preview are explicitly excluded as targets."
-            echo "- The exported D1 snapshot is the baseline; 0001 is not a required replay file."\n            echo "- The taxonomy rehearsal runs only verified migrations 0002, 0003, 0004, 0007, 0008, 0009, and 0010."\n            echo "- Historical 0005 display-label and 0006 publisher migrations are not taxonomy-chain prerequisites; 0007 supersedes the display label and 0002 creates the audit sink."
+            echo "- The exported D1 snapshot is the baseline; 0001 is not a required replay file."
+            echo "- The taxonomy rehearsal runs only verified migrations 0002, 0003, 0004, 0007, 0008, 0009, and 0010."
+            echo "- Historical 0005 display-label and 0006 publisher migrations are not taxonomy-chain prerequisites; 0007 supersedes the display label and 0002 creates the audit sink."
             echo "- No PR merge or deployment is performed."
           } >> "$GITHUB_STEP_SUMMARY"
