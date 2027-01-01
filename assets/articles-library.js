@@ -1058,6 +1058,7 @@
             const data=await response.json().catch(()=>({}));
             if(!response.ok || !data.available) throw new Error(data.code==="TAXONOMY_NOT_INSTALLED" ? "جداول التصنيفات غير مثبتة في قاعدة البيانات؛ يلزم اعتماد مهاجرات التصنيفات أولًا." : (data.error || "تعذر تحميل التصنيفات المعتمدة."));
             libraryTaxonomy=data;
+            saveButton.disabled=false;
             fillTaxonomySelect(sectionIdField.querySelector("select"),data.sections,"اختر القسم");
             fillTaxonomySelect(contentTypeField.querySelector("select"),data.contentTypes,"اختر نوع المحتوى");
             fillTaxonomySelect(specialtyField.querySelector("select"),[],"دون تخصص فرعي");
