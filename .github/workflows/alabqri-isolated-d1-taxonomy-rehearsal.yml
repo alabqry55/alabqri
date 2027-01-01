@@ -138,7 +138,41 @@ jobs:
           sql = Path("isolated-d1-export.sql").read_text(encoding="utf-8")
           db = sqlite3.connect(":memory:")
           db.execute("PRAGMA foreign_keys=ON")
-          db.executescript(sql)
+          # Replay statement-by-statement to identify the exact failing
+          # schema object while keeping INSERT values out of diagnostic output.
+          pending = ""
+          statement_number = 0
+          for line in sql.splitlines(keepends=True):
+              pending += line
+              if sqlite3.complete_statement(pending):
+                  statement = pending.strip()
+                  pending = ""
+                  if not statement:
+                      continue
+                  statement_number += 1
+                  try:
+                      db.execute(statement)
+                  except sqlite3.Error as exc:
+                      import re
+                      kind = statement.split(None, 1)[0].upper()
+                      object_name = None
+                      match = re.match(r'(?is)^CREATE\s+(?:TEMP\s+)?(?:TABLE|VIEW|INDEX|TRIGGER)\s+(?:IF\s+NOT\s+EXISTS\s+)?["\x60\[]?([^"\x60\]\s(]+)', statement)
+                      if match:
+                          object_name = match.group(1)
+                      elif kind == "INSERT":
+                          match = re.search(r'(?is)INSERT\s+INTO\s+["\x60\[]?([^"\x60\]\s(]+)', statement)
+                          object_name = match.group(1) if match else "redacted"
+                      print(json.dumps({
+                          "snapshot_replay_failure": True,
+                          "statement_number": statement_number,
+                          "statement_kind": kind,
+                          "object_name": object_name,
+                          "error": str(exc),
+                          "statement_sha256": hashlib.sha256(statement.encode()).hexdigest()
+                      }, ensure_ascii=False))
+                      raise
+          if pending.strip():
+              raise SystemExit("STOP: exported SQL ends with an incomplete statement")
 
           def table_exists(name):
               return db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (name,)).fetchone() is not None
