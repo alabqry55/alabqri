@@ -105,3 +105,15 @@ test("article editor gives structured guidance and fallback keeps the owner sign
   assert.ok(ui.includes("هذه مشكلة في تحميل المحتوى العام"));
   assert.equal(ui.includes("abq-library-fallback-title"), false);
 });
+
+
+test("article editor models all review states and explicit taxonomy actions", () => {
+  for (const value of ["pending_review","needs_editorial_review","needs_scientific_review","approved"]) {
+    assert.ok(ui.includes('value:"' + value + '"'), "missing editorial status: " + value);
+  }
+  for (const value of ['value:"set"','value:"keep"','value:"clear"']) {
+    assert.ok(ui.includes(value), "missing explicit classification action: " + value);
+  }
+  assert.equal(ui.includes("scientificClassification"), false, "unsupported scientific classification field must not be sent");
+  assert.ok(ui.includes("if (!libraryTaxonomy)"), "save must be blocked when taxonomy is unavailable");
+});
