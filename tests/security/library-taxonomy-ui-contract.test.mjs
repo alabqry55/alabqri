@@ -110,7 +110,7 @@ test("article editor gives structured guidance and fallback keeps the owner sign
 
 
 test("article editor models all review states and explicit taxonomy actions", () => {
-  for (const value of ["pending_review","needs_editorial_review","needs_scientific_review","approved"]) {
+  for (const value of ["pending_review","needs_editorial_review","needs_scientific_review","needs_sharia_review","duplicate_or_title_review","approved"]) {
     assert.ok(ui.includes('value:"' + value + '"'), "missing editorial status: " + value);
   }
   for (const value of ['value:"set"','value:"keep"','value:"clear"']) {
