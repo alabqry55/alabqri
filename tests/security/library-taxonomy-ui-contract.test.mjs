@@ -22,11 +22,13 @@ test("library UI exposes section, specialty, and content-type filters", () => {
   assert.ok(ui.includes("String(item.primary_section_id) === selectedSectionId"));
 });
 
-test("library UI uses classification metadata without exposing editorial workflow fields", () => {
+test("library admin editor reads the stored editorial status without reducing it to a boolean", () => {
   assert.ok(ui.includes("primary_section_id"));
   assert.ok(ui.includes("primary_specialty_id"));
   assert.ok(ui.includes("content_type_id"));
-  assert.equal(ui.includes("editorial_status"), false);
+  assert.ok(ui.includes("article.editorial_status"));
+  assert.ok(ui.includes('value:"needs_editorial_review"'));
+  assert.ok(ui.includes('value:"needs_scientific_review"'));
 });
 
 test("section display normalization does not mutate the stored taxonomy value", () => {
