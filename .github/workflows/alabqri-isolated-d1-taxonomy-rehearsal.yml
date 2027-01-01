@@ -86,7 +86,8 @@ jobs:
                   with urllib.request.urlopen(request, timeout=90) as response:
                       payload = json.loads(response.read().decode("utf-8"))
               except urllib.error.HTTPError as exc:
-                  raise RuntimeError(f"D1 read query HTTP failure: {exc.code}") from exc
+                  detail = exc.read().decode("utf-8", errors="replace")
+                  raise RuntimeError(f"D1 read query HTTP failure: {exc.code}; response={detail[:2000]}") from exc
               if not payload.get("success"):
                   raise RuntimeError("D1 read query failed: " + json.dumps(payload.get("errors", [])))
               result = payload["result"][0]
